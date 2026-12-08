@@ -1118,6 +1118,7 @@ async function startup(){
     if(navigator.onLine!==false){(async()=>{if(CFG.apps_script_url)await syncCat();if(PIL.url&&PIL.token)await chargerMatch();await rHome();})();}
   }
   pilEnvoyer();
+  if(!parLien)setTimeout(()=>autoRecharger().then(()=>rHome()).catch(()=>{}),3000);
 }
 // Lien envoyé depuis le tableau de bord : ?cfg=base64({url, token, boutique})
 // Lien / QR code du tableau de bord : ?cfg=base64({url, token, boutique, nom, crm, contact})
@@ -1986,8 +1987,10 @@ function guardCatalogSourceBoutique(data){
   if(looksBuvette){bvtWrongCatalog('buvette');return false;}
   return true;
 }
-async function syncCat(){
-  const url=CFG.apps_script_url;if(!url){toast('URL Apps Script non configurée');return;}
+async function syncCat(auto){
+  auto=auto===true;
+  const url=CFG.apps_script_url;if(!url){if(!auto)toast('URL Apps Script non configurée');return;}
+  if(auto&&(await dAll('sessions')).some(x=>x.statut==='ouvert'))return;
   // 25/11/2026 : recharger le stock pendant une caisse ouverte peut décompter deux fois les ventes déjà faites
   // (si le CRM a été recalé entre-temps). Règle du 24/11 : aucun recalage pendant un match.
   if((await dAll('sessions')).some(x=>x.statut==='ouvert')&&!confirm('Une caisse est OUVERTE sur cette tablette.\n\nRecharger le catalogue pendant le match peut fausser le stock affiché. À faire seulement si le responsable le demande.\n\nRecharger quand même ?'))return;
@@ -1996,9 +1999,9 @@ async function syncCat(){
   try{const data=await fetchJSON(url+'?action=get_catalogue&boutique='+CFG.boutique_id+'&saison='+encodeURIComponent(CFG.saison),{},30000);
     if(!guardCatalogSourceBoutique(data))return;
     if(data.produits&&Array.isArray(data.produits)&&!data.produits.length){synL('Catalogue vide renvoyé par le CRM : catalogue de la tablette conservé');toast('Catalogue vide côté CRM : rien changé');return;}
-    if(data.produits&&Array.isArray(data.produits)){await stockAutreBoutique(url,data.produits);await dClr('produits');for(const p of data.produits)await dPut('produits',p);await loadP();await recalcStockSession();if(data.regles){REG=Object.assign({},REG,data.regles,{id:'regles'});await dPut('config',REG);}$('synNP').textContent=prods.length;synL('Catalogue OK : '+prods.length+' produit(s)');await chargerAbonnes();await chargerBenevoles();await chargerRetraits();toast(prods.length+' produit(s) · '+Object.keys(ABO.liste||{}).length+' carte(s) abonné · '+retAFaire()+' retrait(s) web');}
-    else{synL('Réponse invalide');toast('Erreur serveur');}
-  }catch(e){synL('ERREUR : '+e.message);toast('Erreur de connexion');}
+    if(data.produits&&Array.isArray(data.produits)){await stockAutreBoutique(url,data.produits);await dClr('produits');for(const p of data.produits)await dPut('produits',p);await loadP();await recalcStockSession();if(data.regles){REG=Object.assign({},REG,data.regles,{id:'regles'});await dPut('config',REG);}$('synNP').textContent=prods.length;synL('Catalogue OK : '+prods.length+' produit(s)');await chargerAbonnes();await chargerBenevoles();await chargerRetraits();_autoCatT=Date.now();if(!auto)toast(prods.length+' produit(s) · '+Object.keys(ABO.liste||{}).length+' carte(s) abonné · '+retAFaire()+' retrait(s) web');}
+    else{synL('Réponse invalide');if(!auto)toast('Erreur serveur');}
+  }catch(e){synL('ERREUR : '+e.message);if(!auto)toast('Erreur de connexion');}
 }
 async function resetApp(){
   const ventes=await dAll('ventes'),ses=await dAll('sessions');
@@ -2102,7 +2105,15 @@ function arreterCamera(){clearInterval(_scanIv);_scanIv=null;if(_scanStream){_sc
 function saisieManuelle(e){e.preventDefault();const v=$('scan-manual').value.trim();if(v){arreterCamera();chercherBillet(v);}}
 async function chercherBillet(barcode){
   _retCour=await chercherRetrait(barcode);
+  // 08/12/2026 : absent de la liste chargée → le CRM cherche dans Tickie. En mode « Retrait commande web »
+  // on attend la réponse ; sinon la vente continue et le bandeau s'affiche dès que le CRM a répondu.
+  let enDirect=null;
+  if(!_retCour&&retraitsEnDirectPossible(barcode)){
+    if(_modeRetrait){setScanStatus('⏳ Recherche d\'une commande payée en ligne…');_retCour=await chercherRetraitEnDirect(barcode);}
+    else enDirect=chercherRetraitEnDirect(barcode);
+  }
   if(_modeRetrait&&_retCour){const r=_retCour;fermerScanner();ouvrirRetrait(r,false);return;}
+  if(enDirect)enDirect.then(r=>{if(r&&!_retCour&&$('scan-ret')){_retCour=r;$('scan-ret').innerHTML=htmlBandeauRetrait();if(navigator.vibrate)navigator.vibrate([60,60,60]);}}).catch(()=>{});
   const bn=await chercherBenevole(barcode);
   if(bn){_retCour=null;afficherBenevole(bn);return;}
   const ab=await chercherAbonne(barcode);
@@ -2180,6 +2191,24 @@ async function chercherRetrait(code){
     return _retIdx.get(await sha256Hex(String(code).trim().toLowerCase().replace(/\s+/g,'')))||null;}
   catch(e){console.error('Retraits : recherche impossible',e);return null;}
 }
+// 08/12/2026 : les tablettes ont internet. Un article acheté après le dernier chargement de la liste
+// est demandé au CRM, qui le lit dans Tickie et l'ajoute à 17_RETRAITS (la remise sera donc acceptée).
+const _retSansArticle=new Set();
+function retraitsEnDirectPossible(code){
+  return retraitsIci()&&navigator.onLine!==false&&!!CFG.apps_script_url&&!_retSansArticle.has(String(code).trim());
+}
+async function chercherRetraitEnDirect(code){
+  code=String(code).trim();
+  try{
+    const d=await fetchJSON(CFG.apps_script_url,{method:'POST',body:JSON.stringify({action:'retrait_billet',code,boutique:CFG.boutique_id||'B1'})},15000);
+    if(d.status!=='ok'){console.warn('Retraits en direct : '+(d.message||'refusé'));return null;}
+    if(!d.trouve||!d.retrait){if(/aucun article|sans commande|non valide|introuvable/i.test(d.raison||''))_retSansArticle.add(code);return null;}
+    RET.retraits=(RET.retraits||[]).filter(r=>r.id!==d.retrait.id).concat([d.retrait]);
+    RET.tailles=Object.assign({},RET.tailles||{},d.tailles||{});
+    retIndexer();await dPut('config',RET);rRetSyn();
+    return (await chercherRetrait(code))||d.retrait;
+  }catch(e){console.error('Retraits : recherche en direct',e);return null;}
+}
 async function chargerRetraits(){
   const url=CFG.apps_script_url;if(!url)return;
   if(!retraitsIci()){synL('Retraits web : uniquement à la boutique GP (rien à charger sur cette tablette)');rRetSyn();return;}
@@ -2215,7 +2244,23 @@ setInterval(async()=>{try{if(navigator.onLine===false||!CFG.apps_script_url||$('
   await envoyerRemises(true);await chargerRetraits();}catch(e){}},600000);
 setInterval(()=>envoyerRemises(true),60000);
 // 23/11/2026 : à la sortie de veille (écran rallumé, appli rouverte), envoyer tout de suite ce qui attend
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{pilEnvoyer();}catch(e){}try{envoyerRemises(true);}catch(e){}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{pilEnvoyer();}catch(e){}try{envoyerRemises(true);}catch(e){}try{autoRecharger();}catch(e){}}});
+// 08/12/2026 : les tablettes ont internet. Catalogue, prix, abonnés, bénévoles et retraits se rechargent seuls
+// toutes les 15 min, seulement caisse FERMÉE et panier vide (règle du 24/11 : aucun recalage du stock pendant un match).
+// Caisse ouverte : la liste des retraits continue de se recharger toutes les 10 min (sans effet sur le stock)
+// et un billet absent de la liste est cherché en direct au scan.
+const AUTO_CAT_MS=15*60000;let _autoCatT=0,_autoCatEnCours=false;
+async function autoRecharger(){
+  if(_autoCatEnCours||navigator.onLine===false||!CFG.apps_script_url||document.hidden)return;
+  if(Date.now()-_autoCatT<AUTO_CAT_MS||Object.keys(pan||{}).length)return;
+  if(document.querySelector('.ov.on'))return; // une fenêtre (scan, paiement, retrait…) est ouverte
+  _autoCatEnCours=true;
+  try{if(!(await dAll('sessions')).some(x=>x.statut==='ouvert')){await syncCat(true);_autoCatT=Date.now();}}
+  catch(e){console.error('Recharge automatique',e);}
+  finally{_autoCatEnCours=false;}
+}
+setInterval(autoRecharger,60000);
+window.addEventListener('online',()=>{_autoCatT=0;autoRecharger();});
 
 function htmlBandeauRetrait(){
   const r=_retCour;

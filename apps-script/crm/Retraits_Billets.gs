@@ -5,7 +5,8 @@
  *  à remettre au stand, retrouvés en scannant le billet.
  * ============================================================
  *  Circuit :
- *   1. preparerRetraitsBillets() (menu, ou toutes les heures si le déclencheur est installé)
+ *   1. preparerRetraitsBillets() (menu, ou retraitsAuto() si le déclencheur est installé :
+ *      toutes les heures la veille et le jour d'un match, toutes les 6 h sinon)
  *      lit dans Tickie les transactions COMPLETE qui contiennent des produits,
  *      récupère les codes-barres des billets de chaque transaction
  *      et tient à jour l'onglet 17_RETRAITS (une ligne par transaction × produit).
@@ -14,6 +15,8 @@
  *      produits dus, déjà remis, et tailles disponibles pour les maillots.
  *   3. doPost { action: 'remises_retraits', remises: [...] } : remises saisies au stand.
  *      Idempotent (id de remise unique, journal 17b_REMISES).
+ *   4. doPost { action: 'retrait_billet', code } (08/12/2026) : billet scanné absent de la liste
+ *      de la tablette → recherche en direct dans Tickie et ajout à 17_RETRAITS.
  *
  *  Stock (règle unique depuis le 21/10/2026, voir Tickie_Ventes.gs) :
  *   TOUS les articles sortent du stock À LA REMISE, de la boutique qui remet
@@ -63,7 +66,7 @@ function menuRetraitsBillets_() {
     .addItem('Préparer les retraits (Tickie → tablettes)', 'preparerRetraitsBilletsMenu')
     .addItem('Rapprocher avec le journal add-ons', 'rapprocherRetraitsMenu')
     .addSeparator()
-    .addItem('Mise à jour automatique toutes les heures', 'installerDeclencheurRetraits')
+    .addItem('Mise à jour automatique (toutes les heures les jours de match, toutes les 6 h sinon)', 'installerDeclencheurRetraits')
     .addItem('Arrêter la mise à jour automatique', 'supprimerDeclencheurRetraits')
     .addToUi();
 }
@@ -87,13 +90,16 @@ function rapprocherRetraitsMenu() {
 
 function installerDeclencheurRetraits() {
   supprimerDeclencheurRetraits(true);
-  ScriptApp.newTrigger('preparerRetraitsBillets').timeBased().everyHours(1).create();
-  SpreadsheetApp.getActiveSpreadsheet().toast('Les retraits seront mis à jour toutes les heures.', '🎁 Retraits', 6);
+  // 08/12/2026 : un seul déclencheur, toutes les 10 min ; retraitsAuto() décide s'il faut relire Tickie
+  // (toutes les heures la veille et le jour d'un match, toutes les 6 h sinon). Les achats plus récents
+  // sont trouvés au scan par retraitBilletEnDirect_().
+  ScriptApp.newTrigger('retraitsAuto').timeBased().everyMinutes(10).create();
+  SpreadsheetApp.getActiveSpreadsheet().toast('Retraits mis à jour automatiquement : toutes les heures la veille et le jour d\'un match, toutes les 6 h sinon.', '🎁 Retraits', 8);
 }
 
 function supprimerDeclencheurRetraits(silencieux) {
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === 'preparerRetraitsBillets')
+    .filter(t => ['preparerRetraitsBillets', 'retraitsAuto'].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   if (silencieux !== true) SpreadsheetApp.getActiveSpreadsheet().toast('Mise à jour automatique arrêtée.', '🎁 Retraits', 5);
 }
@@ -102,9 +108,10 @@ function supprimerDeclencheurRetraits(silencieux) {
 //  1. Tickie → 17_RETRAITS
 // ------------------------------------------------------------
 
-function preparerRetraitsBillets() {
+function preparerRetraitsBillets(opts) {
+  opts = opts || {};
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(60000)) throw new Error('Une autre mise à jour est en cours, réessayez dans une minute.');
+  if (!lock.tryLock(opts.auto ? 5000 : 60000)) throw new Error('Une autre mise à jour est en cours, réessayez dans une minute.');
   try {
     const debut = new Date(RETRAITS_CFG.DEBUT_SAISON + 'T00:00:00Z');
 
@@ -113,6 +120,7 @@ function preparerRetraitsBillets() {
     retraitsPaginer_('/events', {}, ev => {
       evenements[ev._id] = { nom: ev.name || '', date: ev.start ? new Date(ev.start) : '' };
     });
+    retraitsMemoriserMatchs_(evenements);
 
     // Transactions complètes avec produits
     const txs = [];
@@ -138,24 +146,7 @@ function preparerRetraitsBillets() {
 
     // Lignes attendues : transaction × produit
     const attendues = {};
-    txs.forEach(t => {
-      const codes = codesDe(t);
-      const ev = evenements[t.eventId] || { nom: '', date: '' };
-      t.products.forEach(p => {
-        const nom = String(p.name || '').trim() || 'Produit';
-        const cle = t._id + '|' + slugify(nom);
-        const a = attendues[cle] || (attendues[cle] = {
-          cle, transaction_id: t._id, evenement: ev.nom, date_evenement: ev.date,
-          date_achat: t.createdAt ? new Date(t.createdAt) : '',
-          prenom: String(t.prename || '').trim(), nom: String(t.lastname || '').trim(),
-          email: String(t.email || '').trim().toLowerCase(),
-          produit: nom, variant_id: p.productVariantId || '', quantite: 0,
-          taille_requise: RETRAITS_CFG.PRODUIT_A_TAILLE.test(nom) ? 'O' : 'N',
-          codes_billets: codes.join(' ')
-        });
-        a.quantite += Number(p.amount) || 1;
-      });
-    });
+    txs.forEach(t => retraitsLignesTransaction_(t, codesDe(t), evenements[t.eventId], attendues));
 
     // Fusion avec l'existant : on ne touche jamais aux colonnes de remise
     const sh = retraitsFeuille_();
@@ -205,11 +196,33 @@ function preparerRetraitsBillets() {
     const msg = `${txs.length} commande(s) avec produits · ${nbNouvelles} nouvelle(s) ligne(s)`
       + (nbAnnulees ? ` · ${nbAnnulees} annulée(s)` : '')
       + (sansCode ? ` · ⚠ ${sansCode} ligne(s) sans code-barres (recherche par nom à la tablette)` : '') + '.';
-    logDiag('Retraits', 'INFO', msg);
+    PropertiesService.getScriptProperties().setProperty(RETRAITS_AUTO.PROP_DERNIER, String(Date.now()));
+    // En automatique, on ne remplit 99_DIAGNOSTIC que s'il y a du nouveau
+    if (!opts.auto || nbNouvelles || nbAnnulees) logDiag('Retraits', 'INFO', (opts.auto ? 'Auto · ' : '') + msg);
     return msg;
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Lignes attendues (transaction × produit) d'une transaction Tickie, ajoutées à `attendues`. */
+function retraitsLignesTransaction_(t, codes, ev, attendues) {
+  ev = ev || { nom: '', date: '' };
+  (t.products || []).forEach(p => {
+    const nom = String(p.name || '').trim() || 'Produit';
+    const cle = t._id + '|' + slugify(nom);
+    const a = attendues[cle] || (attendues[cle] = {
+      cle, transaction_id: t._id, evenement: ev.nom, date_evenement: ev.date,
+      date_achat: t.createdAt ? new Date(t.createdAt) : '',
+      prenom: String(t.prename || '').trim(), nom: String(t.lastname || '').trim(),
+      email: String(t.email || '').trim().toLowerCase(),
+      produit: nom, variant_id: p.productVariantId || '', quantite: 0,
+      taille_requise: RETRAITS_CFG.PRODUIT_A_TAILLE.test(nom) ? 'O' : 'N',
+      codes_billets: (codes || []).join(' ')
+    });
+    a.quantite += Number(p.amount) || 1;
+  });
+  return attendues;
 }
 
 // ------------------------------------------------------------
@@ -536,4 +549,137 @@ function retraitsRangTaille_(t) {
 function retraitsAjouter_(liste, valeur, sep) {
   const a = String(liste || '').trim();
   return a ? a + (sep || ', ') + valeur : valeur;
+}
+// ------------------------------------------------------------
+//  4. Mise à jour automatique et recherche en direct au scan (08/12/2026)
+//     Les tablettes ont désormais internet. Deux mécanismes :
+//     - retraitsAuto() (déclencheur toutes les 10 min) relit Tickie toutes les heures
+//       la veille et le jour d'un match, toutes les 6 h sinon (quota UrlFetch : une
+//       relecture complète coûte ~150 à 250 appels Tickie) ;
+//     - retraitBilletEnDirect_() : billet scanné absent de la liste de la tablette →
+//       le CRM interroge Tickie pour CE billet (2 à 4 appels) et ajoute ses articles
+//       à 17_RETRAITS. Couvre les achats faits dans la file d'attente.
+// ------------------------------------------------------------
+
+const RETRAITS_AUTO = {
+  PAS_MATCH_MIN:  60,          // veille et jour de match
+  PAS_NORMAL_MIN: 360,         // autres jours
+  PROP_DERNIER:   'RETRAITS_DERNIER_IMPORT',
+  PROP_MATCHS:    'RETRAITS_DATES_MATCHS',
+  CACHE_SANS_ARTICLE_S: 21600  // un billet sans article le reste : on ne redemande pas Tickie pendant 6 h
+};
+
+function retraitsAuto() {
+  const p = PropertiesService.getScriptProperties();
+  const dernier = Number(p.getProperty(RETRAITS_AUTO.PROP_DERNIER)) || 0;
+  const pas = retraitsJourDeMatch_() ? RETRAITS_AUTO.PAS_MATCH_MIN : RETRAITS_AUTO.PAS_NORMAL_MIN;
+  if ((Date.now() - dernier) / 60000 < pas - 2) return;
+  try { preparerRetraitsBillets({ auto: true }); }
+  catch (e) { if (!/autre mise à jour/i.test(e.message)) logDiag('Retraits', 'WARN', 'Auto : ' + e.message); }
+}
+
+/** Dates (aaaa-mm-jj, fuseau du script) des événements Tickie des 120 prochains jours. */
+function retraitsMemoriserMatchs_(evenements) {
+  const tz = Session.getScriptTimeZone(), now = Date.now(), dates = {};
+  Object.keys(evenements).forEach(id => {
+    const d = evenements[id].date;
+    if (d instanceof Date && !isNaN(d) && d.getTime() > now - 864e5 && d.getTime() < now + 120 * 864e5) {
+      dates[Utilities.formatDate(d, tz, 'yyyy-MM-dd')] = 1;
+    }
+  });
+  PropertiesService.getScriptProperties().setProperty(RETRAITS_AUTO.PROP_MATCHS, Object.keys(dates).sort().join(','));
+}
+
+function retraitsJourDeMatch_() {
+  const tz = Session.getScriptTimeZone();
+  const dates = String(PropertiesService.getScriptProperties().getProperty(RETRAITS_AUTO.PROP_MATCHS) || '').split(',');
+  return [0, 864e5].some(dt => dates.indexOf(Utilities.formatDate(new Date(Date.now() + dt), tz, 'yyyy-MM-dd')) >= 0);
+}
+
+/**
+ * doPost { action: 'retrait_billet', code, boutique } → { trouve, retrait?, tailles?, raison? }
+ * `retrait` a le format de getRetraitsPourTablette_ (empreintes, prénom, initiale, articles).
+ */
+function retraitBilletEnDirect_(code, boutique) {
+  code = String(code || '').trim();
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(code)) return { trouve: false, raison: 'code illisible' };
+  boutique = boutique === 'B2' ? 'B2' : 'B1';
+  if (boutique === 'B2') return { trouve: false, raison: 'retraits uniquement à la boutique GP' };
+
+  const cache = CacheService.getScriptCache(), cleCache = 'ret_sans_' + empreinteCode_(code);
+  if (cache.get(cleCache)) return { trouve: false, raison: 'aucun article payé en ligne' };
+  const sansArticle = raison => { cache.put(cleCache, '1', RETRAITS_AUTO.CACHE_SANS_ARTICLE_S); return { trouve: false, raison }; };
+
+  // 1. Le billet
+  const res = vivenuGet_('/tickets', { barcode: code, top: 5 });
+  const rows = Array.isArray(res) ? res : (res.rows || res.docs || []);
+  const billet = rows.filter(x => String(x.barcode || '').trim().toLowerCase() === code.toLowerCase())[0];
+  if (!billet) return { trouve: false, raison: 'billet introuvable dans Tickie' };
+  if (RETRAITS_CFG.STATUT_BILLET_KO.test(String(billet.status || ''))) return { trouve: false, raison: 'billet non valide' };
+  const txId = String(billet.transactionId || '');
+  if (!txId) return sansArticle('billet sans commande');
+
+  // 2. Transaction déjà dans 17_RETRAITS (la tablette avait une liste ancienne) : on la renvoie telle quelle
+  const deja = retraitsEntreeTablette_(txId, boutique);
+  if (deja) return deja;
+  if (retraitsTransactionConnue_(txId)) return sansArticle('aucun article à remettre');
+
+  // 3. Nouvelle transaction : lecture dans Tickie
+  const t = vivenuGet_('/transactions/' + encodeURIComponent(txId), {});
+  if (!t || !t._id) return { trouve: false, raison: 'commande introuvable dans Tickie' };
+  if (String(t.status || '').toUpperCase() !== 'COMPLETE' || !t.products || !t.products.length) return sansArticle('aucun article payé en ligne');
+
+  const codes = [];
+  if (t.customerId) {
+    retraitsPaginer_('/tickets', { customerId: t.customerId }, b => {
+      if (b.transactionId === t._id && b.barcode && !RETRAITS_CFG.STATUT_BILLET_KO.test(String(b.status || ''))) codes.push(String(b.barcode).trim());
+    });
+  }
+  if (codes.indexOf(code) < 0) codes.push(code);
+
+  let ev = { nom: '', date: '' };
+  if (t.eventId) {
+    try { const e = vivenuGet_('/events/' + encodeURIComponent(t.eventId), {}); ev = { nom: e.name || '', date: e.start ? new Date(e.start) : '' }; }
+    catch (e) { /* nom d'événement facultatif : la prochaine relecture complète le complétera */ }
+  }
+  const attendues = retraitsLignesTransaction_(t, codes, ev, {});
+
+  // 4. Écriture sous verrou (sans ligne dans 17_RETRAITS, la remise serait refusée par le CRM)
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { trouve: false, raison: 'CRM occupé, rescannez dans un instant' };
+  try {
+    if (!retraitsTransactionConnue_(txId)) {
+      const sh = retraitsFeuille_(), I = retraitsIdx_(RETRAITS_ENTETES), maintenant = new Date();
+      const lignes = Object.keys(attendues).map(cle => {
+        const a = attendues[cle];
+        const r = RETRAITS_ENTETES.map(h => (h in a ? a[h] : ''));
+        r[I.qte_remise] = 0; r[I.statut] = RETRAITS_STATUT.A_REMETTRE; r[I.maj] = maintenant;
+        return r;
+      });
+      const debut = sh.getLastRow() + 1;
+      sh.getRange(debut, I.codes_billets + 1, lignes.length, 1).setNumberFormat('@');
+      sh.getRange(debut, 1, lignes.length, RETRAITS_ENTETES.length).setValues(lignes);
+      SpreadsheetApp.flush();
+      logDiag('Retraits', 'INFO', 'Scan en direct : ' + lignes.length + ' article(s) ajouté(s) pour la commande ' + txId + '.');
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return retraitsEntreeTablette_(txId, boutique) || { trouve: false, raison: 'article ajouté mais illisible, rechargez les retraits' };
+}
+
+function retraitsEntreeTablette_(txId, boutique) {
+  const d = getRetraitsPourTablette_(boutique);
+  const r = (d.retraits || []).filter(x => x.id === txId)[0];
+  if (!r) return null;
+  const tailles = {};
+  (r.items || []).forEach(it => { const k = slugify(it.produit); if (it.taille && d.tailles[k]) tailles[k] = d.tailles[k]; });
+  return { trouve: true, retrait: r, tailles };
+}
+
+function retraitsTransactionConnue_(txId) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(RETRAITS_CFG.FEUILLE);
+  if (!sh || sh.getLastRow() < 2) return false;
+  const I = retraitsIdx_(RETRAITS_ENTETES);
+  return sh.getRange(2, I.transaction_id + 1, sh.getLastRow() - 1, 1).getValues().some(r => String(r[0]) === txId);
 }
