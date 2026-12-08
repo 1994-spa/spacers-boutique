@@ -14,7 +14,7 @@ function feuille() {
   };
 }
 const TX = { _id: 'tx9', status: 'COMPLETE', customerId: 'cu1', eventId: 'ev1', prename: 'Lou', lastname: 'Negrell', email: 'L@X.FR',
-  createdAt: '2026-12-15T17:55:00Z', products: [{ name: 'Écharpe', amount: 1, productVariantId: 'v1' }, { name: 'Maillot Blanc – M', amount: 1 }, { name: 'Billet Flex', amount: 2 }, { name: "L'Étoile Solidaire – Secours populaire", amount: 1 }] };
+  createdAt: '2026-12-15T17:55:00Z', products: [{ name: 'Écharpe', amount: 1, productVariantId: 'v1' }, { name: 'Maillot Blanc – M', amount: 1 }, { name: 'Billet Flex', amount: 2 }, { name: "L'Étoile Solidaire – Secours populaire", amount: 1 }, { name: 'Boisson offerte', amount: 1 }] };
 const ctx = {
   console, Date, JSON, Object, String, Number, Math, Array, RegExp, isNaN, isFinite, encodeURIComponent,
   SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => feuille(), insertSheet: () => feuille(), toast() {} }), flush() {}, getUi: () => ({}) },
@@ -46,7 +46,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log('OK  ' + m); };
 
 raz();
 let r = A.retraitBilletEnDirect_('nouveau01', 'B1');
-ok(r.trouve && r.retrait.id === 'tx9' && r.retrait.items.length === 2, 'achat de la file d\'attente : trouvé et renvoyé à la tablette (Billet Flex et don écartés)');
+ok(r.trouve && r.retrait.id === 'tx9' && r.retrait.items.length === 2, 'achat de la file d\'attente : trouvé et renvoyé à la tablette (Billet Flex, don et autre option écartés)');
 ok(lignes.length === 3 && lignes[1][16] === 'À remettre' && lignes[1][12] === 'nouveau01 autre0003', '2 lignes ajoutées à 17_RETRAITS avec les codes des billets de la commande');
 ok(r.retrait.h.length === 2 && r.tailles['maillot-blanc-m'], 'empreintes (pas de code en clair) et tailles du maillot');
 ok(lignes[1][2] === 'Spacer’s vs Tourcoing' && lignes[1][7] === 'l@x.fr', 'événement et email repris');

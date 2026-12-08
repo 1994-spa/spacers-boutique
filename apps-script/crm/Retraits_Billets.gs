@@ -38,8 +38,10 @@ const RETRAITS_CFG = {
   FEUILLE_REMISES:  '17b_REMISES',
   DEBUT_SAISON:     '2026-07-01',          // transactions plus anciennes ignorées
   PRODUIT_A_TAILLE: /maillot/i,            // produits dont la taille est demandée au stand
-  // 08/12/2026 : options Tickie qui ne se remettent pas à la boutique (option billet, dons, carte abonné à la billetterie)
-  PRODUIT_HORS_BOUTIQUE: /billet\s*flex|[ée]toile\s*solidaire|carte\s*abonn|\bdon\b/i,
+  // 08/12/2026 (Clément) : seuls les add-ons se remettent à la boutique GP — maillots et écharpes.
+  // Billet Flex et dons Étoile Solidaire sont des OPTIONS du billet ; la carte abonné se retire à la billetterie.
+  // Liste blanche : toute nouvelle option Tickie reste hors boutique tant qu'on ne l'ajoute pas ici.
+  PRODUIT_BOUTIQUE: /maillot|[ée]charpe/i,
   STATUT_BILLET_KO: /invalid|cancel|refund|annul/i,
   PAGE:             50,
 };
@@ -212,7 +214,7 @@ function retraitsLignesTransaction_(t, codes, ev, attendues) {
   ev = ev || { nom: '', date: '' };
   (t.products || []).forEach(p => {
     const nom = String(p.name || '').trim() || 'Produit';
-    if (RETRAITS_CFG.PRODUIT_HORS_BOUTIQUE.test(nom)) return;
+    if (!RETRAITS_CFG.PRODUIT_BOUTIQUE.test(nom)) return;
     const cle = t._id + '|' + slugify(nom);
     const a = attendues[cle] || (attendues[cle] = {
       cle, transaction_id: t._id, evenement: ev.nom, date_evenement: ev.date,
@@ -631,7 +633,7 @@ function retraitBilletEnDirect_(code, boutique) {
   const t = vivenuGet_('/transactions/' + encodeURIComponent(txId), {});
   if (!t || !t._id) return { trouve: false, raison: 'commande introuvable dans Tickie' };
   if (String(t.status || '').toUpperCase() !== 'COMPLETE' || !t.products || !t.products.length) return sansArticle('aucun article payé en ligne');
-  if (!t.products.some(p => !RETRAITS_CFG.PRODUIT_HORS_BOUTIQUE.test(String(p.name || '')))) return sansArticle('aucun article à remettre en boutique');
+  if (!t.products.some(p => RETRAITS_CFG.PRODUIT_BOUTIQUE.test(String(p.name || '')))) return sansArticle('aucun article à remettre en boutique');
 
   const codes = [];
   if (t.customerId) {
