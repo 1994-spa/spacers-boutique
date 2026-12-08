@@ -14,7 +14,7 @@ function feuille() {
   };
 }
 const TX = { _id: 'tx9', status: 'COMPLETE', customerId: 'cu1', eventId: 'ev1', prename: 'Lou', lastname: 'Negrell', email: 'L@X.FR',
-  createdAt: '2026-12-15T17:55:00Z', products: [{ name: 'Écharpe', amount: 1, productVariantId: 'v1' }, { name: 'Maillot Blanc – M', amount: 1 }] };
+  createdAt: '2026-12-15T17:55:00Z', products: [{ name: 'Écharpe', amount: 1, productVariantId: 'v1' }, { name: 'Maillot Blanc – M', amount: 1 }, { name: 'Billet Flex', amount: 2 }, { name: "L'Étoile Solidaire – Secours populaire", amount: 1 }] };
 const ctx = {
   console, Date, JSON, Object, String, Number, Math, Array, RegExp, isNaN, isFinite, encodeURIComponent,
   SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => feuille(), insertSheet: () => feuille(), toast() {} }), flush() {}, getUi: () => ({}) },
@@ -31,7 +31,7 @@ const ctx = {
     if (p === '/tickets' && q.barcode) return { rows: q.barcode === 'nouveau01' || q.barcode === 'seul0002' ? [{ barcode: q.barcode, transactionId: q.barcode === 'nouveau01' ? 'tx9' : 'tx0', status: 'VALID' }] : [] };
     if (p === '/tickets' && q.customerId) return { rows: [{ barcode: 'nouveau01', transactionId: 'tx9', status: 'VALID' }, { barcode: 'autre0003', transactionId: 'tx9', status: 'VALID' }], total: 2 };
     if (p === '/transactions/tx9') return TX;
-    if (p === '/transactions/tx0') return { _id: 'tx0', status: 'COMPLETE', products: [] };
+    if (p === '/transactions/tx0') return { _id: 'tx0', status: 'COMPLETE', products: [{ name: 'Billet Flex', amount: 1 }] };
     if (p === '/events/ev1') return { name: 'Spacer’s vs Tourcoing', start: '2026-12-15T18:30:00Z' };
     throw new Error('appel inattendu ' + p);
   }
@@ -46,7 +46,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log('OK  ' + m); };
 
 raz();
 let r = A.retraitBilletEnDirect_('nouveau01', 'B1');
-ok(r.trouve && r.retrait.id === 'tx9' && r.retrait.items.length === 2, 'achat de la file d\'attente : trouvé et renvoyé à la tablette');
+ok(r.trouve && r.retrait.id === 'tx9' && r.retrait.items.length === 2, 'achat de la file d\'attente : trouvé et renvoyé à la tablette (Billet Flex et don écartés)');
 ok(lignes.length === 3 && lignes[1][16] === 'À remettre' && lignes[1][12] === 'nouveau01 autre0003', '2 lignes ajoutées à 17_RETRAITS avec les codes des billets de la commande');
 ok(r.retrait.h.length === 2 && r.tailles['maillot-blanc-m'], 'empreintes (pas de code en clair) et tailles du maillot');
 ok(lignes[1][2] === 'Spacer’s vs Tourcoing' && lignes[1][7] === 'l@x.fr', 'événement et email repris');
@@ -54,7 +54,7 @@ const avant = appelsTickie;
 r = A.retraitBilletEnDirect_('nouveau01', 'B1');
 ok(r.trouve && lignes.length === 3 && appelsTickie - avant === 1, 'second scan : commande déjà connue, pas de doublon (1 seul appel Tickie)');
 r = A.retraitBilletEnDirect_('seul0002', 'B1');
-ok(!r.trouve && /aucun article/.test(r.raison), 'billet sans article');
+ok(!r.trouve && /aucun article/.test(r.raison), 'billet avec seulement un Billet Flex : rien à remettre');
 const a2 = appelsTickie; A.retraitBilletEnDirect_('seul0002', 'B1');
 ok(appelsTickie === a2, 'billet sans article : mis en cache, Tickie pas rappelé');
 ok(!A.retraitBilletEnDirect_('inconnu99', 'B1').trouve, 'billet inconnu de Tickie');
