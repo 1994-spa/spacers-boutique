@@ -11,6 +11,7 @@
  *                    traité par Transferts_Boutique.gs → 24_TRANSFERTS_LIVE + stocks de 03_PRODUITS
  * V3.7 (23/11/2026) : retour des routes de la page Retraits des tablettes
  *                    doGet ?action=get_retraits&boutique=B1 · doPost { action:'remises_retraits', remises:[…] }
+ *                    doPost { action:'retrait_billet', code, boutique } (08/12/2026, recherche en direct au scan)
  *                    (Retraits_Billets.gs) + menu « 🎁 Retraits add-ons » dans le classeur
  * V3.8 (25/11/2026) : remise bénévole au stand sur scan de l'accréditation (Benevoles_Remise.gs)
  *                    doGet ?action=get_benevoles · doPost { action:'remises_benevoles', remises:[…] }
@@ -286,6 +287,12 @@ function doPost(e) {
     if (pre.action === 'gestion') {
       if (typeof ga_doPost_ !== 'function') return jsonResponse({ status: 'error', message: 'Gestion_API.gs absent du projet Apps Script' });
       return jsonResponse(Object.assign({ status: 'ok' }, ga_doPost_(pre)));
+    }
+    // 08/12/2026 : article payé en ligne cherché en direct au scan (hors verrou global : prend le sien pour écrire)
+    if (pre.action === 'retrait_billet') {
+      if (typeof retraitBilletEnDirect_ !== 'function') return jsonResponse({ status: 'error', message: 'Retraits_Billets.gs pas à jour dans le projet Apps Script' });
+      try { return jsonResponse(Object.assign({ status: 'ok' }, retraitBilletEnDirect_(pre.code, pre.boutique))); }
+      catch (err) { logDiag('Retraits', 'WARN', 'Scan en direct : ' + err.message); return jsonResponse({ status: 'error', message: err.message }); }
     }
   } catch (err) {
     logDiag('doPost', 'ERROR', 'gestion : ' + err.message);
