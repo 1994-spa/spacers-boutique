@@ -1541,12 +1541,26 @@ const r2=n=>Math.round((Number(n)||0)*100)/100;
 // Jamais sur une ligne au tarif partenaire (stand B2). Pas de remise billet si le billet n'a pas pu être vérifié.
 function tauxRemise(b){
   if(!b||b.valide===false)return 0;
+  const hh=b.nonVerifie?0:(Number(b.hh)||0);   // happy hour figé au scan (voir HAPPY_HOURS)
   if(b.ben)return Number(b.taux)||0;
-  if(b.abo)return Number(ABO.remise)||0.10;
+  if(b.abo)return Math.max(Number(ABO.remise)||0.10,hh);
   if(b.nonVerifie)return 0;
-  return Number(REG.remise_billet)||0;
+  return Math.max(Number(REG.remise_billet)||0,hh);
 }
-const typeRemise=b=>(b&&b.ben)?'benevole':(b&&b.abo)?'abonne':'billet';
+const typeRemise=b=>(b&&b.ben)?'benevole':(b&&!b.nonVerifie&&Number(b.hh)>(b.abo?(Number(ABO.remise)||0.10):(Number(REG.remise_billet)||0)))?'happy_hour':(b&&b.abo)?'abonne':'billet';
+const libRemise=typ=>typ==='benevole'?'🤝 Remise bénévole':typ==='happy_hour'?'🎉 Happy hour':typ==='abonne'?'⭐ Remise abonné':'🎫 Remise billet';
+// [happy-hour] Décision de Clément du 13/12/2026 : −15 % de 18 h à 19 h sur la commande de tout spectateur
+// qui fait scanner son billet (ou sa carte abonné). Non cumulable : la remise la plus forte s'applique.
+// Le créneau est lu au moment du scan : un billet scanné à 18 h 59 garde −15 % jusqu'à l'encaissement.
+// Jamais sur le tarif partenaire ni sur un pack (règles habituelles), jamais pour un billet non vérifié.
+const HAPPY_HOURS=[{date:'2026-12-15',debut:'18:00',fin:'19:00',taux:0.15}];
+function tauxHappyHour(d){
+  d=d||new Date();const z=n=>String(n).padStart(2,'0');
+  const jour=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),hm=z(d.getHours())+':'+z(d.getMinutes());
+  const c=(REG.happy_hours||HAPPY_HOURS).filter(h=>h.date===jour&&hm>=h.debut&&hm<h.fin);
+  return c.length?Math.max(...c.map(h=>Number(h.taux)||0)):0;
+}
+// [/happy-hour]
 function estComposant(l,motif){
   if(l.libre||refOf(l)==='DIVERS')return false;   // un article hors catalogue n'entre jamais dans un pack
   try{const re=new RegExp(motif,'i');return re.test(String(refOf(l)||''))||re.test(String(l.nom||''));}catch(e){return false;}
@@ -1584,7 +1598,7 @@ function totaux(items,b,opt){
 function htmlRemise(T){
   let h='';
   if(T.nbPacks)h+='<div class="trem"><span>📦 '+esc(T.nomPack)+(T.nbPacks>1?' ×'+T.nbPacks:'')+'</span><span>−'+fmt(T.remPack)+'</span></div>';
-  if(T.remTaux>0)h+='<div class="trem"><span>'+(T.typ==='benevole'?'🤝 Remise bénévole':T.typ==='abonne'?'⭐ Remise abonné':'🎫 Remise billet')+' −'+Math.round(T.taux*100)+' %</span><span>−'+fmt(T.remTaux)+'</span></div>';
+  if(T.remTaux>0)h+='<div class="trem"><span>'+libRemise(T.typ)+' −'+Math.round(T.taux*100)+' %</span><span>−'+fmt(T.remTaux)+'</span></div>';
   return h?'<div class="trem" style="color:var(--muted)"><span>Prix catalogue</span><span><s>'+fmt(T.brut)+'</s></span></div>'+h:'';
 }
 async function sha256Hex(txt){
@@ -1672,7 +1686,7 @@ function majPaiementEnCours(){
     $('cbAmt').textContent=fmt(T.net);
     $('cbItems').innerHTML=T.lignes.map(i=>'<div><span>'+(i.src?'🏃 ':'')+esc(i.nom)+' ×'+i.qty+'</span><span>'+fmt(i.brut)+'</span></div>').join('')
       +(T.nbPacks?'<div><span>📦 '+esc(T.nomPack)+(T.nbPacks>1?' ×'+T.nbPacks:'')+'</span><span>−'+fmt(T.remPack)+'</span></div>':'')
-      +(T.remTaux>0?'<div><span>'+(T.typ==='benevole'?'🤝 Remise bénévole':T.typ==='abonne'?'⭐ Remise abonné':'🎫 Remise billet')+'</span><span>−'+fmt(T.remTaux)+'</span></div>':'');
+      +(T.remTaux>0?'<div><span>'+libRemise(T.typ)+'</span><span>−'+fmt(T.remTaux)+'</span></div>':'');
   }else{
     $('eTo').textContent=fmt(T.net);const er=$('eRem');er.innerHTML=htmlRemise(T);er.style.display=T.remise>0?'block':'none';
     if(espCts)mEsp();
@@ -2153,13 +2167,15 @@ function afficherBillet(t,barcode){
   // Carte abonné : liste du CRM, ou à défaut tarif Tickie d'abonnement renvoyé par le relais
   const abo=valide&&(t.abo||/abonnement/i.test(String(t.tarif||'')));
   billetLu={ticket_id:t.ticket_id||t._id||'',barcode:t.barcode||barcode,tarif:t.tarif||'',prenom,valide,abo:!!abo,formule:t.formule||(abo?t.tarif:'')||''};
-  if(abo){montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">Remise −'+Math.round((Number(ABO.remise)||0.10)*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':''),true);return;}
-  const remB=valide&&Number(REG.remise_billet)>0?'<div class="scan-meta">🎫 Remise −'+Math.round(REG.remise_billet*100)+' % sur le panier (hors pack et tarif partenaire)</div>':'';
+  if(abo){const hhA=tauxHappyHour(),txA=Math.max(Number(ABO.remise)||0.10,hhA);montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">'+(hhA>(Number(ABO.remise)||0.10)?'🎉 Happy hour : remise −':'Remise −')+Math.round(txA*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':''),true);return;}
+  const hh=tauxHappyHour(),txB=Math.max(Number(REG.remise_billet)||0,hh);
+  const remB=valide&&txB>0?'<div class="scan-meta">'+(hh>(Number(REG.remise_billet)||0)?'🎉 Happy hour : remise −':'🎫 Remise −')+Math.round(txB*100)+' % sur le panier (hors pack et tarif partenaire)</div>':'';
   montrerResultat(valide?'':'ko','<div class="scan-state">'+(valide?'✅ Billet valide':'❌ Billet non valide')+'</div><div class="scan-tarif">'+esc(billetLu.tarif||'Tarif inconnu')+'</div>'+remB+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(t.tribune?'<div class="scan-meta">📍 '+esc(t.tribune)+'</div>':''),valide);
 }
 function utiliserBillet(){
   if(!billetLu||!billetLu.valide)return;
-  billet=billetLu;billetLu=null;fermerScanner();rPan();rPayScan();majPaiementEnCours();
+  billet=billetLu;billetLu=null;if(!billet.ben)billet.hh=tauxHappyHour();fermerScanner();rPan();rPayScan();majPaiementEnCours();
+  if(typeRemise(billet)==='happy_hour'){toast('🎉 Happy hour : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée');return;}
   toast(billet.ben?'🤝 Bénévole : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':billet.abo?'⭐ Abonné : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':tauxRemise(billet)>0?'🎫 Billet relié : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':'🎫 Billet relié à la vente en cours');
 }
 function relancerScan(){arreterCamera();ouvrirScanner();}
