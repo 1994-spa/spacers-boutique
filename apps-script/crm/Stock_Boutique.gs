@@ -306,7 +306,7 @@ function enregistrerRegularisation(p) {
     const faites = {}; A.forEach(r => { if (String(g(r, 'id_ligne')).trim() === id) faites[String(g(r, 'ref_boutique')).trim()] = 1; });
     const reste = lignes.filter(l => !faites[l.ref]);
     if (!reste.length) throw new Error('facture déjà enregistrée pour cette ligne');
-    const F = sb_controleFacture_(sh, c, fac, reste, prix, false);
+    const F = sb_controleFacture_(sh, c, fac, reste, prix, false, true);
     const total = Math.round(lignes.reduce((s, l) => s + l.q * prix, 0) * 100) / 100;
     reste.forEach(l => {
       const x = sb_trouverRef_(P, l.ref);
@@ -328,11 +328,12 @@ function enregistrerRegularisation(p) {
   });
 }
 
-/** Une facture ne se compte qu'une fois : même taille, même quantité et même prix déjà notés, ou total au-dessus de la facture = refus. */
-function sb_controleFacture_(achats, c, fac, lignes, prix, deuxieme) {
+/** Une facture ne se compte qu'une fois : même taille, même quantité et même prix déjà notés, ou total au-dessus de la facture = refus.
+ *  Deux lignes 🧾 différentes peuvent partager la même facture : elles ont chacune leur id_ligne. */
+function sb_controleFacture_(achats, c, fac, lignes, prix, deuxieme, regul) {
   const F = sb_factureDrive_(fac), n = achats ? achats.getLastRow() - 1 : 0, g = (r, k) => (c[k] ? r[c[k] - 1] : '');
   const A = n > 0 ? achats.getRange(2, 1, n, achats.getLastColumn()).getValues().filter(r => sb_norm_(g(r, 'reference_pennylane')) === sb_norm_(fac)) : [];
-  const deux = deuxieme ? [] : lignes.filter(l => A.some(r => String(g(r, 'ref_boutique')).trim() === l.ref && sb_num_(g(r, 'quantite')) === l.q && Math.abs(sb_num_(g(r, 'cout_unitaire')) - prix) < 0.005));
+  const deux = deuxieme ? [] : lignes.filter(l => A.some(r => !(regul && String(g(r, 'id_ligne')).trim()) && String(g(r, 'ref_boutique')).trim() === l.ref && sb_num_(g(r, 'quantite')) === l.q && Math.abs(sb_num_(g(r, 'cout_unitaire')) - prix) < 0.005));
   if (deux.length) throw new Error('facture ' + fac + ' déjà notée pour ' + deux.map(l => l.ref + ' × ' + l.q).join(', '));
   if (F && F.ht > 0) {
     const deja = A.reduce((s, r) => s + sb_num_(g(r, 'cout_total')), 0), total = lignes.reduce((s, l) => s + l.q * prix, 0);

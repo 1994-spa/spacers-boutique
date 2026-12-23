@@ -46,7 +46,7 @@ function appliquerTransferts() {
     const g = (r, k) => (c[k] ? r[c[k] - 1] : '');
     const P = sb_lireProduits_();
     const vus = {}; data.forEach(r => { if (String(g(r, TB.COL_FAIT)).trim()) vus[String(g(r, 'ID transfert')).trim()] = 1; });
-    let nbOk = 0, nbPb = 0;
+    let nbOk = 0, nbPb = data.filter(r => /^🔒/.test(String(g(r, TB.COL_FAIT)))).length;   // transferts interrompus : à vérifier tant que la cellule n'est pas corrigée
 
     data.forEach((r, i) => {
       if (String(g(r, TB.COL_FAIT)).trim()) return;   // déjà traitée (ou signalée)

@@ -79,6 +79,13 @@ check(/partielle : le reste \(4 sur 10\)/.test(C.get(22, N)) && C.get(lr, 12) ==
 C.getRange(22, 18).setValue(99); C.getRange(22, 4).setValue('Écharpe'); run('dy_tourner_(false)');
 check(C.get(22, 18) === 30 && C.get(22, 4) === 'Maillot Domicile Bleu Nuit', 'ligne reçue : prix et produit figés aussi');
 [lr, 23].forEach(l => { for (let c = 1; c <= N + 1; c++) C.getRange(l, c).setValue(c === 21 ? false : ''); });
+// erreur de frappe : 60 corrigé en 6
+cde(23, ligne('B8', new Date(), 'FULL ACE', 'Écharpe', '', '', '', '', '', false)); C.getRange(23, 16).setValue(60); run('dy_tourner_(false)');
+C.getRange(23, 16).setValue(6); run('dy_tourner_(false)'); const avC = C.get(23, N);
+C.getRange(23, 1).setValue('B8 corrigé'); run('dy_tourner_(false)');
+check(/^📦 6 sur 60.*corrigé/.test(avC) && /^📦 Commandé/.test(C.get(23, N)) && C.get(23, 1) === 'B8', 'faute de frappe : « corrigé » en colonne A remet la commande à 6');
+C.getRange(23, N).setValue('⏳ Reçu noté'); run('dy_tourner_(false)'); check(/^📦/.test(C.get(23, N)), 'cochée puis décochée : le « ⏳ » disparaît');
+for (let c = 1; c <= N + 1; c++) C.getRange(23, c).setValue(c === 21 ? false : '');
 // facture de pièces déjà en stock
 const F17 = crm.insertSheet('17_FACTURES'); F17.appendRow(['fichier', 'fournisseur', 'n° facture', 'date facture', 'échéance', 'montant HT', 'TVA', 'montant TTC']); F17.appendRow(['x.pdf', 'FULL ACE', 'FA77', new Date(2026, 11, 1), '', 100, 20, 120]);
 cde(12, ligne('Boutique #2', '', '', 'Short Domicile Bleu Nuit', 4, '', '', '', '', false)); C.getRange(12, N).setValue('⛔ NE PAS COCHER : x'); run('bs_basculer()');
@@ -101,8 +108,12 @@ F17.appendRow(['z.pdf', 'FULL ACE', 'FA99', new Date(2026, 11, 3), '', 100, 20, 
 run('__m = sb_mouvement_; __n = 0; sb_mouvement_ = function (x) { if (++__n === 2) throw new Error("panne Google"); return __m(x); }');
 const n1 = A.getLastRow(); co(l2, new Date(), 'FULL ACE', 20, 'FA99'); run('sb_mouvement_ = __m');
 check(/^🧾.*recoche/.test(C.get(l2, N)) && A.getLastRow() === n1 + 1, 'panne au milieu d\'une facture : une taille notée, message « recoche »');
-C.getRange(l2, 21).setValue(true); run('dy_tourner_(false)');
-check(/^✅/.test(C.get(l2, N)) && A.getLastRow() === n1 + 2 && avR[0] === s('MAI-BNU-M') && avR[1] === s('MAI-BNU-L'), 'reprise : seule la taille manquante est ajoutée, stock inchangé');
+C.getRange(l2, 18).setValue(20.2); C.getRange(l2, 21).setValue(true); run('dy_tourner_(false)');
+check(/^✅/.test(C.get(l2, N)) && A.getLastRow() === n1 + 2 && avR[0] === s('MAI-BNU-M') && avR[1] === s('MAI-BNU-L'), 'reprise, même avec un prix corrigé : seule la taille manquante est ajoutée, stock inchangé');
+F17.appendRow(['w.pdf', 'FULL ACE', 'FA55', new Date(2026, 11, 3), '', 100, 20, 120]);
+[25, 26].forEach(l => { cde(l, ligne('Boutique #' + l, '', '', 'Maillot Domicile Bleu Nuit', 2, '', '', '', '', false)); C.getRange(l, N).setValue('⛔ NE PAS COCHER : x'); }); run('bs_basculer()');
+co(25, new Date(), 'FULL ACE', 20, 'FA55'); co(26, new Date(), 'FULL ACE', 20, 'FA55');
+check(/^✅/.test(C.get(25, N)) && /^✅/.test(C.get(26, N)), 'deux commandes sur la même facture : les deux sont acceptées');
 cde(24, ligne('B7', new Date(), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 3, '', 20, 'FA88', 'Dylan', true)); run('dy_tourner_(false)');
 check(/déjà notée/.test(C.get(24, N)) && s('MAI-BNU-M') === avR[0], 'facture déjà notée puis entrée comme livraison : refusée');
 for (let c = 1; c <= N + 1; c++) C.getRange(24, c).setValue(c === 21 ? false : '');
@@ -138,6 +149,8 @@ run('__c = tb_recevoirTransferts_; __m = sb_mouvement_; sb_mouvement_ = function
 const tr = `[{ id: 'T9', ts: Date.now(), de: 'B1', vers: 'B2', ref: 'ECH-TU', nom: 'Écharpe', qte: 2 }]`; try { run('tb_recevoirTransferts_(' + tr + ')'); } catch (e) { /* panne voulue */ }
 run('sb_mouvement_ = __m'); const tA = s('ECH-TU'); run('tb_recevoirTransferts_(' + tr + ')'); run('appliquerTransferts()');
 check(s('ECH-TU') === tA && tA !== a7, 'transfert interrompu : jamais rejoué');
+check(/interrompu/.test(run('appliquerTransferts()')) || /1 à vérifier/.test(run('appliquerTransferts()')), 'transfert interrompu : signalé à vérifier');
+{ const k = run('sb_onglet_(TB.ONGLET)'); const cf = k.row(1, 20).indexOf('Appliqué 03_PRODUITS') + 1; k.set(2, cf, '✓ vérifié'); }
 run('tb_recevoirTransferts_(' + tr.replace('T9', 'T10') + ')'); const tB = s('ECH-TU'); run('tb_recevoirTransferts_(' + tr.replace('T9', 'T10') + ')');
 check(tB !== tA && s('ECH-TU') === tB, 'transfert envoyé deux fois : appliqué une seule fois');
 // double affiche : comptage bloqué pendant le match des Spacer's

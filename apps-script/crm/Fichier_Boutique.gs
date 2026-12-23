@@ -118,10 +118,10 @@ const FB_MEMOS = {
   'COMPTAGE': [
     'AVANT : « Synchroniser tout » sur les 2 tablettes. Pas de texte rouge en ligne 6. Jamais pendant un match.',
     'COMPTER : étape 1, sans rien déplacer. Prénom en B4, puis les 3 colonnes « Compté ». Écris 0 si aucun.',
-    'CASE VIDE : pas compté, l\'ancien chiffre reste. Coche « ✅ Valider » (Q4) et attends les ✅.',
+    'CASE VIDE : pas compté, l\'ancien chiffre reste. Coche « ✅ Valider » (Q4, à droite) et attends les ✅ (1 à 2 minutes).',
     'REMPLIR : étape 2. Pièces prises au dépôt dans « Pièces à AJOUTER en GP » ou « en VIP », puis coche (Q4).',
     'AIDE : la case L4 propose le réassort. Coche-la AVANT d\'écrire : elle remplace ce qui est saisi.',
-    'APRÈS : sur chaque tablette, en wifi, « Mettre à jour le catalogue », puis « 🎫 Charger le match ».',
+    'APRÈS : sur chaque tablette, en wifi, « Mettre à jour le catalogue ».',
     'TÉMOIN : inventaire complet = compter à deux. Casse ou cadeau : note-le d\'abord dans JOURNAL.'
   ],
   '3_JOURNAL_VENTES': [

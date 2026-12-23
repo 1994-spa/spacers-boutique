@@ -39,12 +39,12 @@ const DY = {
   NOUVEAU: '➕ Nouveau produit',
   REGUL: '🧾 Déjà en stock, il manque la facture. Remplis les cases jaunes, puis coche.',
   MATCHS_COUVERTS: 4,   // À COMMANDER : de quoi tenir 4 matchs au rythme de la saison
-  CDE_AIDE: { A2: '1. TU COMMANDES : une ligne par produit, avec le nom, la date, le fournisseur et les quantités par taille.',
+  CDE_AIDE: { A2: '1. TU COMMANDES : une ligne par produit. Nom de la commande (exemple : Boutique #3), date, fournisseur, quantités par taille.',
               A3: '2. C\'EST LIVRÉ : écris le prix HT, le n° de facture et ton prénom, puis coche « ✅ Reçu au dépôt ».',
-              A5: '3. LIVRÉ EN PARTIE : remplace les quantités par ce qui est arrivé, puis coche. Le reste est remis tout seul sur une nouvelle ligne.' },
+              A5: '3. LIVRÉ EN PARTIE : remplace les quantités par ce qui est arrivé, puis coche. Le reste revient sur une nouvelle ligne. Erreur de frappe ? Ajoute « corrigé » au nom en colonne A.' },
   JRN_AIDE: { A2: 'Une VENTE ne s\'écrit jamais ici : elle arrive toute seule de la tablette (tableau du bas).',
               A3: '① CADEAU, LOT, CASSE : une ligne par article. Remplis tout, écris ton prénom, puis coche « ✅ Valider ».',
-              A5: 'Le stock baisse en 1 à 2 minutes et la ligne se vide. Casse ou perte : le bénéficiaire peut rester vide.' },
+              A5: 'Le stock baisse en 1 à 2 minutes et la ligne se vide. Démarque = casse, perte ou vol : bénéficiaire et occasion peuvent rester vides.' },
   JRN_LARGEURS: [105, 150, 185, 100, 85, 170, 110, 110, 75, 75, 220, 330],
   CDE_LARGEURS: [115, 82, 100, 195],
   JRN_COLS: ['Date', 'Match / occasion', 'Lieu', 'Type', 'Réf.', 'Article', 'Taille', 'Qté', 'PU TTC', 'CA TTC',
@@ -423,14 +423,17 @@ function dy_statuts_(sh) {
   const v = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC + 1).getValues(), remis = [];
   const fonds = v.map((r, i) => {
     let st = String(r[nbC - 1] || '');
+    if (/^⏳/.test(st) && r[nbC - 2] !== true) { sh.getRange(L0 + i, nbC).setValue(''); st = ''; }   // cochée puis décochée avant le traitement
     const mem = dy_memoire_(r[nbC]), tailles = r.slice(k0, kF).map(q => (q === '' || q === null ? '' : Number(q)));
     const rempli = String(r[3] || '').trim() && tailles.some(q => q > 0);
     const lib = String(r[3] || '').trim(), ouverte = !/^(✅|⛔|🔒)/.test(st), somme = a => a.reduce((x, y) => x + (Number(y) || 0), 0);
     let cde = tailles.map(q => Number(q) || 0);
     if (ouverte) {   // quantités commandées retenues par taille : un chiffre baissé = livraison partielle, jamais une commande oubliée
-      const base = mem.p && mem.p !== lib ? null : (mem.c || mem.r);
+      const corrige = /\s*\(?corrig[ée]+\)?\s*/i.test(String(r[0]));   // « corrigé » en colonne A : les chiffres affichés deviennent la commande
+      if (corrige) { r[0] = String(r[0]).replace(/\s*\(?corrig[ée]+\)?\s*/i, ' ').trim(); sh.getRange(L0 + i, 1).setValue(r[0]); }
+      const base = corrige || (mem.p && mem.p !== lib) ? null : (mem.c || mem.r);
       if (base) cde = cde.map((q, k) => Math.max(q, Number(base[k]) || 0));
-      const m = lib && somme(cde) ? JSON.stringify({ c: cde, p: lib }) : '';
+      const m = lib && somme(cde) ? JSON.stringify(Object.assign({ c: cde, p: lib }, mem.i ? { i: mem.i } : {})) : '';
       if (m !== String(r[nbC] || '')) sh.getRange(L0 + i, nbC + 1).setValue(m);
     } else if (/^✅/.test(st)) {   // ligne enregistrée : produit, quantités, prix et facture ne bougent plus
       const ici = dy_etatLigne_(r);
@@ -444,7 +447,7 @@ function dy_statuts_(sh) {
       const manque = [r[1] ? '' : 'la date', String(r[2] || '').trim() ? '' : 'le fournisseur'].filter(String), la = somme(tailles), tot = somme(cde);
       const n = lib === DY.NOUVEAU ? '⚠ Nouveau produit : écris son nom en colonne A et préviens Clément, il le crée dans le catalogue'
         : !rempli ? '' : manque.length ? '⚠ Commande à compléter : il manque ' + manque.join(' et ')
-        : la < tot ? '📦 ' + la + ' sur ' + tot + ' : coche si c\'est ce qui est arrivé, le reste (' + (tot - la) + ') sera remis sur une nouvelle ligne'
+        : la < tot ? '📦 ' + la + ' sur ' + tot + ' : si c\'est ce qui est arrivé, coche (le reste, ' + (tot - la) + ', revient sur une ligne). Erreur de frappe : ajoute « corrigé » en colonne A'
         : '📦 Commandé' + (r[1] instanceof Date ? ' le ' + Utilities.formatDate(r[1], 'Europe/Paris', 'dd/MM/yyyy') : '') + ', pas encore livré';
       if (n !== st) { sh.getRange(L0 + i, nbC).setValue(n); st = n; }
     }
@@ -469,6 +472,10 @@ function dy_traiterCommandes_(sh, C) {
     const ligne = L0 + i, regul = /^🧾/.test(st);
     let msg;
     sh.getRange(ligne, nbC).setValue('🔒 Enregistrement en cours : ne pas recocher'); SpreadsheetApp.flush();
+    if (regul) {   // numéro propre à la ligne : une reprise après panne ne note jamais deux fois une taille, même si le prix est corrigé entre-temps
+      const mem = dy_memoire_(r[nbC]);
+      if (!mem.i) { mem.i = 'L' + Date.now() + '-' + ligne; r[nbC] = JSON.stringify(mem); sh.getRange(ligne, nbC + 1).setValue(r[nbC]); }
+    }
     try {
       msg = '✅ ' + (regul ? dy_regulariser_(r, C) : dy_recevoir_(r, C));
       sh.getRange(ligne, nbC + 1).setValue(JSON.stringify(dy_etatLigne_(r)));
@@ -533,7 +540,7 @@ function dy_recevoir_(r, C) {
 /** Facture de pièces déjà en stock : achat et prix enregistrés, quantités inchangées. */
 function dy_regulariser_(r, C) {
   const x = dy_lireLigne_(r, C);
-  const id = [r[0], x.lib, x.lignes.map(l => l.ref + ':' + l.q).join(','), x.fact, x.prix].join('|');
+  const id = dy_memoire_(r[dy_colsCommande_().length]).i;
   const m = dy_avecAuteur_(x.qui, () => dy_sur_(() => enregistrerRegularisation({ id: id, lignes: x.lignes, prix_achat: x.prix, reference: x.fact,
     fournisseur: String(r[2]).trim(), date: r[1] instanceof Date ? r[1] : null })));
   return 'Facture ' + x.fact + ' enregistrée le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy') + ' par ' + x.qui + ' : ' + m + ' (pièces déjà en stock, stock inchangé)';

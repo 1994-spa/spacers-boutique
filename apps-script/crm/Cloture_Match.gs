@@ -88,6 +88,8 @@ function cm_problemesAvantEb_(maintenant) {
   const colFait = trf.entetes.find(h => /^(appliqu|trait|fait)/i.test(h));
   if (colFait) {
     const att = trf.lignes.filter(l => !String(l[colFait] || '').trim() && String(l['ID transfert'] || '').trim()).length;
+    const coupe = trf.lignes.filter(l => /^🔒/.test(String(l[colFait] || ''))).length;
+    if (coupe) pb.push(coupe + ' transfert(s) GP ↔ VIP interrompu(s) : prévenir Clément');
     if (att) pb.push(att + ' transfert(s) GP ↔ VIP pas encore appliqué(s) (lancer appliquerTransferts)');
   }
   // c) match en cours (04b_CALENDRIER)

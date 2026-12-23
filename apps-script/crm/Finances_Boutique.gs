@@ -100,9 +100,9 @@ function fi_calculer_(D, e, tva) {
     if (/^(DOTATION|DEMARQUE)$/.test(t) && !o.v) sansValeur.push(o);
     if (t === 'DOTATION' || t === 'OFFERT_CAISSE') sorties.offert.push(o); else if (t === 'DEMARQUE') sorties.perdu.push(o);
   });
-  let addonsCout = 0;
-  (D.mvts || []).forEach(x => { const d = fb_date_(x.horodatage); if (/^RETRAIT_ADDON/.test(String(x.type || '')) && !(d && d < FB.DEBUT_SAISON)) addonsCout -= num(x.valeur); });
-  return { addonsCout: r2(addonsCout), matchs: matchs, hors: hors, somme: somme, stock: stock, factures: factures, cdeSans: cdeSans, clotures: e.clotures, sorties: sorties,
+  let addonsCout = 0, addonsQ = 0;
+  (D.mvts || []).forEach(x => { const d = fb_date_(x.horodatage); if (/^RETRAIT_ADDON/.test(String(x.type || '')) && !(d && d < FB.DEBUT_SAISON)) { addonsCout -= num(x.valeur); addonsQ -= num(x.quantite); } });
+  return { addonsCout: r2(addonsCout), addonsQ: addonsQ, matchs: matchs, hors: hors, somme: somme, stock: stock, factures: factures, cdeSans: cdeSans, clotures: e.clotures, sorties: sorties,
            ajust: Object.keys(ajust).map(k => ajust[k]), sansValeur: sansValeur, absentes: absentes, nonSorties: nonSorties, aConfirmer: { n: aConfirmer.n, ca: r2(aConfirmer.ca) }, addons: num(D.addonsRemis), site: D.site || { ca: 0, q: 0 } };
 }
 
@@ -147,15 +147,14 @@ function fi_construire_(ss, D) {
   tete(['Quoi', 'Combien', 'Où']);
   const reg = (a, b, f, c) => mets([a, b, c], { bg: '#fde2e1', m: { 1: f } });
   F.clotures.filter(c => FB_A_REGLER_.test(c.etat)).forEach(c => reg((c.ecart === '' ? 'Caisse pas comptée' : 'Écart de caisse') + ' : ' + c.match.replace(/^Spacer's vs /, '').replace(/ – .*/, '') + ', ' + c.boutique + ', ' + c.type, c.ecart === '' ? c.tablette : c.ecart, eur, 'Onglet ' + FB.T.APR + ' : choisis ce match en B4, écris le total du ticket, le motif en B5, puis valide'));
-  const jamais = F.matchs.filter(x => !F.clotures.some(c => c.match === x.match));
-  if (jamais.length) reg('Caisse jamais comptée : ' + jamais.map(x => x.match.replace(/^Spacer's vs /, '').replace(/ – .*/, '')).join(', '), Math.round(jamais.reduce((s, x) => s + x.gp + x.vip, 0) * 100) / 100, eur, 'Comparer aux tickets CB ou au relevé bancaire, puis onglet ' + FB.T.APR);
+  const court = m => m.replace(/^Spacer's vs /, '').replace(/ – .*/, ''), jamais = [];   // boutique par boutique, ventes des tablettes seulement
+  (D.matchs || []).forEach(m => ['GP', 'VIP'].forEach(b => { if (m.match !== 'Hors match' && m[b] && m[b].ca > 0 && !F.clotures.some(c => c.match === m.match && c.boutique === b)) jamais.push({ nom: court(m.match) + ' ' + b, ca: m[b].ca }); }));
+  if (jamais.length) reg('Caisse jamais comptée : ' + jamais.map(x => x.nom).join(', '), Math.round(jamais.reduce((s, x) => s + x.ca, 0) * 100) / 100, eur, 'Comparer aux tickets CB ou au relevé bancaire, puis onglet ' + FB.T.APR);
   Object.keys(F.nonSorties).forEach(k => reg('Ventes pas sorties du stock : ' + k.replace(/^Spacer's vs /, ''), F.nonSorties[k], ent, 'Refaire « Synchroniser tout » ; si la ligne reste, prévenir Clément'));
   if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer »', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel');
   if (sansPrix) reg('Pièces en stock sans prix d\'achat', sansPrix, ent, 'Prix sur la facture du fournisseur');
   if (sansAchat) reg('Valeur de stock sans achat enregistré', sansAchat, eur, 'Factures à retrouver');
   F.factures.filter(f => /^⚠/.test(f.etat)).forEach(f => reg('Facture ' + f.n, f.ht, eur, f.etat.replace(/^⚠ /, '')));
-  const echues = F.factures.filter(f => f.ech instanceof Date && f.ech < new Date() && !/^(Devis|Remplacée)/.test(f.etat));
-  if (echues.length) reg('Échéance passée : ' + echues.map(f => f.n).join(', '), Math.round(echues.reduce((s, f) => s + (Number(f.ttc) || 0), 0) * 100) / 100, eur, 'Vérifier dans Pennylane que c\'est payé (TTC)');
   F.absentes.forEach(k => reg('Facture ' + k + ' notée, mais absente du dossier Drive', '', eur, 'Déposer le PDF dans le dossier des factures'));
   if (F.cdeSans.length) reg('Pièces commandées dont la facture manque (' + F.cdeSans.length + ' lignes)', F.cdeSans.reduce((s, c) => s + c.q, 0), ent, 'Onglet COMMANDES, lignes 🧾 : prix, n° de facture, prénom, puis coche');
   if (F.sansValeur.length) reg('Cadeaux ou casse sans valeur', F.sansValeur.reduce((s, o) => s + o.q, 0), ent, 'Prix d\'achat inconnu : valeur à compléter avec la facture');
@@ -171,7 +170,7 @@ function fi_construire_(ss, D) {
   lm(tt('Total des ' + nM + ' matchs', F.matchs), nM * FI.OBJECTIF, { bg: '#dcebfa', g: 'bold' });
   F.hors.forEach(x => lm(x, ''));
   lm(tt('Total saison, hors site', tout), '', { bg: '#dcebfa', g: 'bold' });
-  aide('« Autre » = vente facturée, hors caisse. La marge ne compte que les articles dont le prix d\'achat est connu. ' + F.addons + ' articles payés avec le billet et remis : encaissés par Tickie, pas ici. Leur coût, ' + fb_eur_(F.addonsCout) + ' HT, n\'est pas dans la marge.');
+  aide('« Autre » = vente facturée, hors caisse. La marge ne compte que les articles dont le prix d\'achat est connu. ' + F.addons + ' articles payés avec le billet et remis : encaissés par Tickie, pas ici. ' + F.addonsQ + ' sont sortis du stock : coût ' + fb_eur_(F.addonsCout) + ' HT, hors marge.');
   if (F.site.ca) aide('Ventes du site internet, à part : ' + fb_eur_(F.site.ca) + ' TTC (' + F.site.q + ' articles). Elles ne passent ni par le stock ni par la caisse.');
 
   titre('2. VALEUR DU STOCK (prix d\'achat HT)');
@@ -183,7 +182,8 @@ function fi_construire_(ss, D) {
   titre('3. FACTURES D\'ACHAT (dossier Drive)');
   tete(['Fournisseur et n°', 'Date', 'Échéance', 'HT', 'TVA', 'TTC', 'Noté en achat HT', 'État']);
   F.factures.forEach(f => mets([(f.fournisseur ? f.fournisseur + ' · ' : '') + f.n, date(f.date), date(f.ech), f.ht, f.ht === '' || f.ttc === '' ? '' : f.ttc - f.ht, f.ttc, f.entre || '', f.etat], { f: [txt, txt, txt, eur, eur, eur, eur, txt], bg: /^⚠/.test(f.etat) ? '#fff8e1' : '#ffffff' }));
-  aide('Le paiement des factures se vérifie dans Pennylane, pas ici.');
+  const echues = F.factures.filter(f => f.ech instanceof Date && f.ech < new Date() && !/^(Devis|Remplacée|⚠ Proforma)/.test(f.etat));
+  aide('Le paiement se vérifie dans Pennylane, pas ici.' + (echues.length ? ' Échéance passée : ' + echues.map(f => f.n).join(', ') + '.' : ''));
 
   titre('4. CAISSE');
   tete(['Match', 'Boutique', 'Paiement', 'Tablette', 'Compté', 'Écart', 'Par', 'État']);
