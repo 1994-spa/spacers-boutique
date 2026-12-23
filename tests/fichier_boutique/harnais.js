@@ -28,7 +28,7 @@ class Sheet {
   }
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   appendRow(row) { const r = this.getLastRow() + 1; row.forEach((v, i) => this.set(r, i + 1, v)); }
-  setFrozenRows() {} setColumnWidths() {} setRowHeightsForced() {} hideSheet() { this.cache = true; } showSheet() { this.cache = false; } isSheetHidden() { return !!this.cache; } clearConditionalFormatRules() {} setFrozenColumns(n) { this.fig = n; } getFrozenColumns() { return this.fig; } setColumnWidth() {} setRowHeight(r, h) { this.hauteurs[r] = h; } setHiddenGridlines() {} setTabColor() {}
+  setFrozenRows() {} setColumnWidths() {} hideColumns() {} setRowHeightsForced() {} hideSheet() { this.cache = true; } showSheet() { this.cache = false; } isSheetHidden() { return !!this.cache; } clearConditionalFormatRules() {} setFrozenColumns(n) { this.fig = n; } getFrozenColumns() { return this.fig; } setColumnWidth() {} setRowHeight(r, h) { this.hauteurs[r] = h; } setHiddenGridlines() {} setTabColor() {}
   getProtections() { return this.prot; }
   protect() { return new Range(this, 1, 1, 1, 1).protect(); }
   // groupes (comme Google Sheets : getRowGroup / getColumnGroup lèvent une exception si le groupe n'existe pas)

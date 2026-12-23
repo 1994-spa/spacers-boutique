@@ -310,7 +310,7 @@
   }
   $('inv_modele').onchange = grilleInventaire;
   $('inv_go').onclick = function () {
-    envoyer('enregistrerInventaire', { lignes: lireGrille('inv_table'), commentaire: $('inv_com').value }, this, 'inv');
+    envoyer('sb_inventairePanneau', { lignes: lireGrille('inv_table'), commentaire: $('inv_com').value }, this, 'inv');
   };
 
   // Retraits web

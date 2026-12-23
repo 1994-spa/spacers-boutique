@@ -40,7 +40,7 @@ check(/il manque la date et le fournisseur/.test(C.get(7, N)) && C.get(7, 17) ==
 cde(7, ligne('B3', new Date(2026, 11, 18), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 5, 3, '', '', '', false)); run('dy_tourner_(false)');
 check(/^📦 Commandé le 18\/12\/2026/.test(C.get(7, N)), 'commande complète : « 📦 Commandé le … pas encore livré »');
 check(/Commandé, pas livré\|Maillot Domicile Bleu Nuit\|\|\|\|\|\|\|5\|3/.test(texte('STOCKS')), 'STOCKS : ligne « Commandé, pas livré »');
-check(!/🔴[^\n]*Maillot Domicile Bleu Nuit\|M/.test(texte('À COMMANDER')) && /Maillot Domicile Bleu Nuit\|M\|2\|5/.test(texte('À COMMANDER')), 'À COMMANDER : la commande en cours est déduite du manque');
+check(!/🔴[^\n]*Maillot Domicile Bleu Nuit\|M\|/.test(texte('À COMMANDER')) && /Maillot Domicile Bleu Nuit\|M\|2\|5/.test(texte('À COMMANDER')), 'À COMMANDER : la commande en cours est déduite du manque');
 C.getRange(7, 21).setValue(true); run('dy_tourner_(false)');
 check(/^❌ prénom/.test(C.get(7, N)) && s('MAI-BNU-M') === '0/2/0' && C.get(7, 21) === false, 'livraison sans prénom : refusée, stock inchangé');
 cde(7, ligne('B3', new Date(2026, 11, 18), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 5, 3, 30, 'FA1', 'Dylan', true)); run('dy_tourner_(false)');
@@ -51,7 +51,7 @@ check(s('MAI-BNU-M') === '5/2/0' && /^✅/.test(C.get(7, N)), 'décocher puis re
 cde(8, ligne('B3', new Date(), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 5, 3, 30, 'fa1', 'Dylan', true)); run('dy_tourner_(false)');
 check(/déjà entrée au dépôt/.test(C.get(8, N)) && s('MAI-BNU-M') === '5/2/0', 'même facture saisie deux fois : refusée');
 cde(9, ligne('B2', new Date(), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 5, 3, 30, 'FA9', 'Dylan', false)); C.getRange(9, N).setValue('⛔ NE PAS COCHER');
-ed(C, 9, 21, true); run('dy_tourner_(false)');
+ed(C, 9, 21, true); check(C.get(9, 21) === false && /bloquée/.test(C.get(4, 1)), 'ligne ⛔ : la case se décoche tout de suite, avec un message'); run('dy_tourner_(false)');
 check(s('MAI-BNU-M') === '5/2/0' && C.get(9, 21) === false && C.get(9, N) === '⛔ NE PAS COCHER', 'ligne ⛔ : bloquée, la case se décoche');
 cde(10, ligne('B4', new Date(), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 1, '', 30, 'FA10', 'Dylan', true));
 run('var __o = sb_mouvement_, __n = 0; sb_mouvement_ = function (m) { __o(m); throw new Error("panne Google"); }'); run('dy_tourner_(false)'); run('sb_mouvement_ = __o'); run('dy_tourner_(false)');
@@ -61,13 +61,33 @@ check(F.getSheetByName('COMMANDES') === C && C.get(7, 1) === 'B3' && /^⛔/.test
 C.getRange(6, 1).setValue('Commande'); run('dy_tourner_(false)');
 check(C.get(4, 1) === '', 'en-tête rétabli : l\'alerte disparaît');
 
+// livraison partielle
+cde(20, ligne('B5', new Date(2026, 11, 18), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 6, 4, '', '', '', false)); run('dy_tourner_(false)');
+C.getRange(20, 11).setValue(2); C.getRange(20, 12).setValue(4); C.getRange(20, 18).setValue(30); C.getRange(20, 19).setValue('FA20'); C.getRange(20, 20).setValue('Dylan'); C.getRange(20, 21).setValue(true);
+const avP = s('MAI-BNU-M'); run('dy_tourner_(false)');
+check(+s('MAI-BNU-M').split('/')[0] === +avP.split('/')[0] + 2 && /partielle : le reste \(4 sur 10\) est ligne 11/.test(C.get(20, N)), 'livraison partielle : 6 reçues sur 10');
+check(C.get(11, 1) === 'B5' && C.get(11, 11) === 4 && C.get(11, 12) === '' && /^📦/.test(C.get(11, N)), 'le reste (4 M) est remis tout seul sur une nouvelle ligne');
+C.getRange(20, 11).setValue(50); run('dy_tourner_(false)');
+check(C.get(20, 11) === 2 && /déjà enregistrée/.test(C.get(4, 1)), 'quantité d\'une ligne reçue modifiée : remise à la valeur reçue');
+// facture de pièces déjà en stock
+const F17 = crm.insertSheet('17_FACTURES'); F17.appendRow(['fichier', 'fournisseur', 'n° facture', 'date facture', 'échéance', 'montant HT', 'TVA', 'montant TTC']); F17.appendRow(['x.pdf', 'FULL ACE', 'FA77', new Date(2026, 11, 1), '', 100, 20, 120]);
+cde(12, ligne('Boutique #2', '', '', 'Short Domicile Bleu Nuit', 4, '', '', '', '', false)); C.getRange(12, N).setValue('⛔ NE PAS COCHER : x'); run('bs_basculer()');
+check(/^🧾/.test(C.get(12, N)), 'ligne déjà en stock : devient « facture à saisir »');
+const co = (l, d, f, p, n) => { C.getRange(l, 2).setValue(d); C.getRange(l, 3).setValue(f); C.getRange(l, 18).setValue(p); C.getRange(l, 19).setValue(n); C.getRange(l, 20).setValue('Dylan'); C.getRange(l, 21).setValue(true); run('dy_tourner_(false)'); };
+co(12, new Date(), 'FULL ACE', 20, 'PF-12'); check(/^🧾.*❌.*n'est pas une facture/.test(C.get(12, N)) && C.get(12, 21) === false, 'proforma : refusée');
+co(12, new Date(), 'FULL ACE', 40, 'FA77'); check(/dépasserait la facture/.test(C.get(12, N)), 'montant au-dessus de la facture : refusé');
+const nA = A.getLastRow(); co(12, new Date(), 'FULL ACE', 20, 'FA77');
+const pS = P.find(8, 'SHO-M', 2);
+check(/^✅ Facture FA77/.test(C.get(12, N)) && s('SHO-M') === '0/2/0' && P.get(pS, 4) === 20 && A.getLastRow() === nA + 1, 'facture enregistrée : prix 20 €, achat noté, stock inchangé');
+ed(C, 12, 21, true); run('dy_tourner_(false)'); check(A.getLastRow() === nA + 1, 'recocher : l\'achat n\'est pas noté deux fois');
+P.set(pS, 4, '');
 console.log('3. JOURNAL');
 const so = (l, v) => J.getRange(l, 1, 1, 10).setValues([v]);
 so(7, [new Date(2026, 11, 20), 'Boutique GP', 'Maillot Domicile Bleu Nuit', 'M', 1, 'Jeu concours / réseaux sociaux', 'Julie', 'Jeu Instagram', 'Dylan', true]); run('dy_tourner_(false)');
-check(/^✅ DOT-/.test(J.get(7, 11)) && J.get(7, 3) === '' && s('MAI-BNU-M') === '6/1/0', 'maillot pour un jeu concours : stock GP −1, bon créé, ligne vidée');
+check(/^✅ DOT-/.test(J.get(7, 11)) && J.get(7, 3) === '' && s('MAI-BNU-M') === '8/1/0', 'maillot pour un jeu concours : stock GP −1, bon créé, ligne vidée');
 check(/Cadeau \/ lot\|MAI-BNU-M\|Maillot Domicile Bleu Nuit\|M\|1/.test(texte('JOURNAL', 12)) && /sortie du 20\/12\/2026/.test(texte('JOURNAL', 12)), 'la sortie apparaît dans le journal, même nom que STOCKS, avec sa date');
 so(8, ['', 'Boutique GP', 'Short Domicile Bleu Nuit', 'M', 1, 'Jeu concours / réseaux sociaux', 'Julie', 'Jeu', 'Dylan', true]); run('dy_tourner_(false)');
-check(/prix d'achat inconnu/.test(J.get(8, 11)) && s('SHO-M') === '0/2/0', 'article sans prix d\'achat : sortie refusée (valeur du cadeau inconnue)');
+check(/^✅ DOT-[^]*valeur à compléter/.test(J.get(8, 11)) && s('SHO-M') === '0/1/0', 'article sans prix d\'achat : sortie acceptée, valeur à compléter');
 
 console.log('4. COMPTAGE');
 const B = F.getSheetByName('COMPTAGE'), li = r => B.find(1, r, 9), val = () => { B.getRange('Q4').setValue(true); run('fb_traiterDemandes()'); run('fb_activerCRM_()'); };
@@ -80,12 +100,19 @@ const now = new Date(); CAL.appendRow(['x', new Date(now.getFullYear(), now.getM
 B.getRange(li('ECH-TU'), 12).setValue(1); val();
 check(/match en cours/.test(B.get(5, 1)) && s('ECH-TU') === '95/13/5' && B.get(li('ECH-TU'), 12) === 1, 'comptage pendant un match : refusé, saisie gardée');
 
+CAL.g = Object.fromEntries(Object.entries(CAL.g).filter(([k]) => +k.split(',')[0] === 1)); B.getRange(li('ECH-TU'), 12).setValue('');
+B.getRange('B4').setValue('Élise'); B.getRange(li('ECH-TU'), 15).setValue(2);
+run('sb_mouvement_ = function () { throw new Error("panne Google"); }'); val(); run('sb_mouvement_ = __o'); const apP = s('ECH-TU'); val();
+check(/^🔒/.test(B.get(li('ECH-TU'), 17)) && s('ECH-TU') === apP && B.get(li('ECH-TU'), 15) === '', 'panne pendant un réassort : 🔒, rien n\'est rejoué');
 console.log('5. Inventaire : plus aucune écriture dans le stock');
 ['eb_appliquer', 'eb_auto_', 'majTabletteGP', 'majTabletteVIP', 'rc_appliquer'].forEach(f => assert.throws(() => run(f + '()'), /Bloqué depuis le 23\/12/, f)); ok++; console.log('  ✓ les 5 commandes sont bloquées');
 
 console.log('6. FINANCES et CAISSE');
 run('majFichierBoutique()'); run('fb_activerCRM_()'); const fi = texte('FINANCES', 11);
-check(/Spacer's vs Nice\|30\|40\|\|70\|1000\|-930\|10\|15\|0.6\|40/.test(fi), 'marge : 30 € TTC = 25 € HT − 10 € de coût = 15 € ; le short sans prix d\'achat est à part');
+check(/Spacer's vs Nice\|30\|40\|\|70\|58\.3\d*\|-930\|10\|15\|0.6\|40/.test(fi), 'marge : 30 € TTC = 25 € HT − 10 € de coût = 15 € ; le short sans prix d\'achat est à part');
 check(/Écart de caisse : Nice, GP, CB\|-5/.test(fi) && /Caisse pas comptée : Nice, VIP, CB\|40/.test(fi), 'à régler : écart de −5 € et caisse VIP pas comptée');
+const CT = crm.insertSheet('25_CONTROLES_CAISSE'); CT.appendRow(run('FB.ENTETES_CONTROLES')); CT.appendRow([new Date(), "Spacer's vs Nice", 'Boutique VIP', 40, 40, 38, -2, 0, '', '', 0, 'Méline', 'ticket perdu', '']);
+run('majFichierBoutique()'); run('fb_activerCRM_()'); const f2 = texte('FINANCES', 11);
+check(!/Caisse pas comptée/.test(f2) && /ℹ expliqué : ticket perdu/.test(f2), 'contrôle saisi et justifié dans CAISSE : l\'alerte disparaît de FINANCES');
 const K = F.getSheetByName('CAISSE'); check(K.get(4, 2) === "Spacer's vs Nice" && K.get(15, 7) === '❌ écart à expliquer', 'CAISSE : clôture de la tablette affichée');
 console.log('\n' + ok + ' contrôles OK');

@@ -45,6 +45,7 @@ function appliquerTransferts() {
     const data = sh.getRange(2, 1, n, sh.getLastColumn()).getValues();
     const g = (r, k) => (c[k] ? r[c[k] - 1] : '');
     const P = sb_lireProduits_();
+    const vus = {}; data.forEach(r => { if (String(g(r, TB.COL_FAIT)).trim()) vus[String(g(r, 'ID transfert')).trim()] = 1; });
     let nbOk = 0, nbPb = 0;
 
     data.forEach((r, i) => {
@@ -54,6 +55,8 @@ function appliquerTransferts() {
       const q = Math.round(sb_num_(g(r, 'Qté')));
       const ref = String(g(r, 'Réf.')).trim(), nom = String(g(r, 'Produit')).trim();
       const marquer = v => sh.getRange(i + 2, c[TB.COL_FAIT]).setValue(v);
+      if (id && vus[id]) { marquer('✓ doublon ignoré'); return; }
+      vus[id] = 1;
       if (!id || !(q > 0) || !SB.POINTS[de] || !SB.POINTS[vers] || de === vers) { marquer('⚠ ligne invalide'); nbPb++; return; }
 
       const x = P.rows.find(p => ref && p.ref === ref) || P.rows.find(p => sb_norm_(p.produit) === sb_norm_(nom));
@@ -77,4 +80,21 @@ function appliquerTransferts() {
     }
     return 'Transferts : ' + nbOk + ' appliqué(s), ' + nbPb + ' à vérifier.';
   });
+}
+
+function tb_recevoirTransferts_(liste) {
+  const sh = sb_ongletOuCree_(TB.ONGLET, ['Reçu le', 'Horodatage', 'Remis le', 'ID transfert', 'De', 'Vers', 'Réf.', 'Produit', 'Qté',
+    'Motif', 'Match', 'Session', 'Bénévole', 'ID vente', 'ID événement Tickie']);
+  const c = sb_cols_(sh), n = sh.getLastRow() - 1, vus = {}, recus = [];
+  if (n > 0) sh.getRange(2, c['ID transfert'], n, 1).getValues().forEach(r => { vus[String(r[0]).trim()] = 1; });
+  (liste || []).forEach(t => {
+    const id = String(t.id || '').trim(); if (!id) return;
+    recus.push(id); if (vus[id]) return; vus[id] = 1;
+    const v = { 'Reçu le': new Date(), 'Horodatage': new Date(t.ts), 'Remis le': t.remis ? new Date(t.remis) : '', 'ID transfert': id, 'De': t.de, 'Vers': t.vers,
+      'Réf.': t.ref, 'Produit': t.nom, 'Qté': t.qte, 'Motif': t.motif === 'vente' ? 'Course (vente)' : 'Réassort', 'Match': t.match, 'Session': t.session, 'Bénévole': t.benevole, 'ID vente': t.vente, 'ID événement Tickie': t.eventId };
+    const row = new Array(sh.getLastColumn()).fill('');
+    Object.keys(v).forEach(k => { if (c[k]) row[c[k] - 1] = v[k] === undefined ? '' : v[k]; });
+    sh.appendRow(row);
+  });
+  return { recus: recus, message: appliquerTransferts() };
 }

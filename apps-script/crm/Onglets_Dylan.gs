@@ -35,10 +35,13 @@ const DY = {
   SOR_HDR: 6, SOR_LIGNES: 10,
   SOR_COLS: ['Date', 'Pris dans', 'Produit', 'Taille', 'Qté', 'Motif', 'Bénéficiaire', 'Occasion (obligatoire)',
              'Saisi par', '✅ Valider', 'Résultat'],
-  VERT: '#e6f4ea', ROSE: '#fde2e1',
+  VERT: '#e6f4ea', ROSE: '#fde2e1', VIOLET: '#e9e3fb',
+  NOUVEAU: '➕ Nouveau produit',
+  REGUL: '🧾 Déjà en stock. Quand tu as la facture : date, fournisseur, prix HT, n° de facture, prénom, puis coche. Seul l\'achat est noté, le stock ne bouge pas.',
+  MATCHS_COUVERTS: 4,   // À COMMANDER : de quoi tenir 4 matchs au rythme de la saison
   CDE_AIDE: { A2: '1. TU COMMANDES : une ligne par produit, avec le nom, la date, le fournisseur et les quantités par taille.',
               A3: '2. C\'EST LIVRÉ : écris le prix HT, le n° de facture et ton prénom, puis coche « ✅ Reçu au dépôt ».',
-              A5: '3. LIVRÉ EN PARTIE : laisse sur la ligne ce qui est arrivé, ajoute une autre ligne avec ce qui manque.' },
+              A5: '3. LIVRÉ EN PARTIE : remplace les quantités par ce qui est arrivé, puis coche. Le reste est remis tout seul sur une nouvelle ligne.' },
   JRN_AIDE: { A2: 'Une VENTE ne s\'écrit jamais ici : elle arrive toute seule de la tablette (tableau du bas).',
               A3: '① CADEAU, LOT, CASSE : une ligne par article. Remplis tout, écris ton prénom, puis coche « ✅ Valider ».',
               A5: 'Le stock baisse en 1 à 2 minutes et la ligne se vide. Casse ou perte : le bénéficiaire peut rester vide.' },
@@ -96,6 +99,7 @@ function bs_basculer() {
     if (top) top.getRange('A1').setValue('TOP VENTES — saison 2026-2027');
     if (apr) apr.getRange('A1').setValue('CAISSE — contrôle par match');
     dy_formeCommandes_(ss.getSheetByName(DY.T.CDE));
+    dy_versRegularisation_(ss.getSheetByName(DY.T.CDE));
     dy_formeJournal_(ss.getSheetByName(DY.T.JRN));
     fb_construireNotice_(ss);
     fb_construireTout_(ss, false);
@@ -139,8 +143,14 @@ function dy_surModification(e) {
   const sh = e.range.getSheet(), nom = sh.getName(), c = e.range.getColumn(), r = e.range.getRow();
   const cRecu = DY.CDE_DEBUT.length + DY.TAILLES.length + 5;
   if (nom === DY.T.CDE && c === cRecu && r > DY.CDE_HDR) {
-    if (/^(✅|⛔|🔒)/.test(String(sh.getRange(r, cRecu + 1).getValue()))) return;
-    sh.getRange(r, cRecu + 1).setValue('⏳ Reçu noté : entrée au dépôt dans 1 à 2 minutes…');
+    const st = String(sh.getRange(r, cRecu + 1).getValue());
+    if (/^(✅|⛔|🔒)/.test(st)) {   // ligne fermée : la case revient tout de suite, avec une explication
+      sh.getRange(r, c).setValue(/^✅/.test(st));
+      sh.getRange('A4').setValue('Ligne ' + r + (/^✅/.test(st) ? ' déjà enregistrée : rien de plus à faire.' : ' bloquée : ne coche pas, préviens Clément.')).setFontColor('#c00000').setFontWeight('bold');
+      return;
+    }
+    if (/^🧾/.test(st)) sh.getRange('A4').setValue('⏳ Ligne ' + r + ' : facture notée, enregistrement dans 1 à 2 minutes…').setFontColor('#555555').setFontWeight('bold');
+    else sh.getRange(r, cRecu + 1).setValue('⏳ Reçu noté : entrée au dépôt dans 1 à 2 minutes…');
   } else if (nom === DY.T.JRN && c === 10 && r > DY.SOR_HDR && r <= DY.SOR_HDR + DY.SOR_LIGNES) {
     if (/^🔒/.test(String(sh.getRange(r, 11).getValue()))) return;
     sh.getRange(r, 11).setValue('⏳ Validation reçue : prise en compte dans 1 à 2 minutes…');
@@ -175,7 +185,7 @@ function dy_tourner_(relancer) {
     const shJ = essai(DY.T.JRN, () => { const sh = dy_ongletJournal_(ss, C); const m = dy_traiterSorties_(sh, C); dy_etat_(sh, m, quand); fait.push.apply(fait, m); return sh; });
     if (fait.length) { logDiag('Fichier boutique (onglets Dylan)', 'INFO', fait.join('\n')); C = dy_catalogue_(); }
     const D = fb_donnees_();
-    if (shC) essai(DY.T.CDE, () => { dy_totaux_(shC); dy_statuts_(shC); });
+    if (shC) essai(DY.T.CDE, () => { dy_statuts_(shC); dy_totaux_(shC); });
     const cde = shC ? dy_commandes_(shC, C) : { attente: {}, total: {} };
     essai(DY.T.STK, () => dy_construireStocks_(ss, C, cde, D));
     essai(DY.T.ACO, () => dy_construireACommander_(ss, C, cde, D));
@@ -187,7 +197,7 @@ function dy_tourner_(relancer) {
 function dy_etat_(sh, m, quand) {
   const a4 = sh.getRange('A4');
   if (m.length) a4.setValue('Dernier traitement (' + quand + ') : ' + m.join(' · ')).setFontColor(m.some(x => /❌|🔒/.test(x)) ? '#c00000' : '#15803d').setFontWeight('bold');
-  else if (/^(⛔|Prêt)/.test(String(a4.getValue()))) a4.setValue('').setFontColor('#555555').setFontWeight('normal');
+  else if (/^(⛔|Prêt|⏳|Ligne)/.test(String(a4.getValue()))) a4.setValue('').setFontColor('#555555').setFontWeight('normal');
 }
 
 /* ================================ CATALOGUE ================================ */
@@ -255,15 +265,15 @@ function dy_construireStocks_(ss, C, cde, D) {
     const enCde = DY.TAILLES.map(tl => (p.cols[tl] && attente[p.cols[tl].ref]) || '');
     if (enCde.some(q => q)) {
       vals.push(['Commandé, pas livré', p.lib].concat(enCde).concat([enCde.reduce((a, b) => a + (Number(b) || 0), 0)]));
-      fonds.push(new Array(nbC).fill(DY.JAUNE)); polices.push(new Array(nbC).fill('#5b4400')); gras.push(new Array(nbC).fill('normal'));
+      fonds.push(new Array(nbC).fill(DY.VIOLET)); polices.push(new Array(nbC).fill('#4c1d95')); gras.push(new Array(nbC).fill('normal'));
     }
     fins.push(vals.length);
   });
   sh.clear(); sh.clearConditionalFormatRules();
   sh.getRange('A1').setValue('STOCKS — ce qu\'il reste, par lieu et par taille').setFontSize(14).setFontWeight('bold').setFontColor(DY.NUIT);
   sh.getRange('A2').setValue(tot.B1 + tot.B2 + tot.R + ' pièces : boutique GP ' + tot.B1 + ' · boutique VIP ' + tot.B2 + ' · dépôt ' + tot.R
-    + '   —   valeur au prix d\'achat HT : ' + fb_eur_(valeur) + (sansPrix ? ' (' + sansPrix + ' pièces sans prix d\'achat, non comptées)' : '')).setFontWeight('bold').setFontColor(DY.NUIT);
-  sh.getRange('A3').setValue('Rien à écrire ici. Rouge = plus aucune pièce. Orange = vide en GP, il en reste au dépôt. Case foncée = taille qui n\'existe pas.').setFontColor('#333333');
+    + ' · valeur ' + fb_eur_(valeur) + ' HT').setFontWeight('bold').setFontColor(DY.NUIT);
+  sh.getRange('A3').setValue('Rien à écrire ici. Rouge = plus aucune pièce. Orange = vide en GP, il en reste au dépôt. Violet = commandé, pas livré.' + (sansPrix ? ' ' + sansPrix + ' pièces sans prix d\'achat.' : '')).setFontColor('#333333');
   const ns = D ? fb_texteNonSync_(D).replace(/^ · /, '') : '';
   sh.getRange('A4').setValue(ns || 'Mis à jour tout seul toutes les 10 minutes. Dernière fois : ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') + '. Pour compter : onglet ' + FB.T.BTQ + '.')
     .setFontColor(ns ? ROUGE : '#777777').setFontWeight(ns ? 'bold' : 'normal');
@@ -289,7 +299,7 @@ function dy_commandes_(sh, C) {
   sh.getRange(DY.CDE_HDR + 1, 1, DY.CDE_LIGNES, nbC).getValues().forEach(r => {
     const cols = C.idx[String(r[3] || '').trim()];
     if (!cols) return;
-    const ouverte = !/^(✅|⛔|🔒)/.test(String(r[nbC - 1] || ''));
+    const ouverte = !/^(✅|⛔|🔒|🧾)/.test(String(r[nbC - 1] || ''));
     DY.TAILLES.forEach((t, i) => {
       const q = Number(r[k0 + i]) || 0;
       if (!q || !cols[t]) return;
@@ -305,15 +315,15 @@ function dy_commandes_(sh, C) {
 function dy_lignesACommander_(C, cde, D) {
   const sorti = {};
   ((D && D.journal) || []).forEach(j => { if (j.ref) sorti[j.ref] = (sorti[j.ref] || 0) + (Number(j.q) || 0); });
-  const L = [];
+  const L = [], nM = Math.max(1, ((D && D.matchs) || []).filter(m => m.match !== 'Hors match').length);
   C.liste.forEach(p => DY.TAILLES.forEach(t => {
     const x = p.cols[t];
     if (!x) return;
     const stock = x.R + x.B1 + x.B2, att = cde.attente[x.ref] || 0, v = sorti[x.ref] || 0, seuil = Number(x.seuil) || 0;
-    const manque = Math.max(0, seuil - stock - att);
+    const cible = Math.max(seuil, Math.ceil(v / nM * DY.MATCHS_COUVERTS), v > 0 ? 1 : 0), manque = Math.max(0, cible - stock - att);
     const prio = !manque ? 3 : (stock <= 0 && v > 0 ? 0 : (v > 0 ? 1 : 2));
     L.push({ prio: prio, v: [['🔴 Épuisé, et ça se vend', '🟠 Bientôt épuisé', '⚪ Bas, mais jamais vendu', '🟢 Assez'][prio],
-      p.lib, t === 'TU' && dy_taille_(x.taille) === null ? x.taille : t, stock, att || '', v || '', seuil, manque || '', cde.total[x.ref] || ''] });
+      p.lib, t === 'TU' && dy_taille_(x.taille) === null ? x.taille : t, stock, att || '', v || '', cible, manque || '', cde.total[x.ref] || ''] });
   }));
   return L.sort((a, b) => a.prio - b.prio || (Number(b.v[5]) || 0) - (Number(a.v[5]) || 0));
 }
@@ -321,12 +331,12 @@ function dy_lignesACommander_(C, cde, D) {
 function dy_construireACommander_(ss, C, cde, D) {
   const sh = ss.getSheetByName(DY.T.ACO) || ss.insertSheet(DY.T.ACO);
   const L = dy_lignesACommander_(C, cde, D), H = 5;
-  const COLS = ['Urgence', 'Produit', 'Taille', 'En stock', 'Déjà commandé, pas livré', 'Vendu cette saison', 'Seuil d\'alerte', 'Il manque', 'Commandé en tout'];
+  const COLS = ['Urgence', 'Produit', 'Taille', 'En stock', 'Déjà commandé, pas livré', 'Vendu cette saison', 'Stock visé', 'À commander', 'Commandé en tout'];
   const nb = p => L.filter(l => l.prio === p).length;
   sh.clear();
   sh.getRange('A1').setValue('À COMMANDER — ce qui manque, du plus urgent au moins urgent').setFontSize(14).setFontWeight('bold').setFontColor(DY.NUIT);
   sh.getRange('A2').setValue('🔴 ' + nb(0) + ' tailles épuisées qui se vendent   ·   🟠 ' + nb(1) + ' bientôt épuisées   ·   ⚪ ' + nb(2) + ' basses mais jamais vendues').setFontWeight('bold').setFontColor(DY.NUIT);
-  sh.getRange('A3').setValue('Rien à écrire ici. « Il manque » = de quoi revenir au seuil d\'alerte. C\'est un minimum : regarde aussi « Vendu cette saison ».').setFontColor('#333333');
+  sh.getRange('A3').setValue('Rien à écrire ici. « Stock visé » = de quoi tenir ' + DY.MATCHS_COUVERTS + ' matchs au rythme de la saison, sans descendre sous le seuil d\'alerte.').setFontColor('#333333');
   sh.getRange('A4').setValue('Quand c\'est commandé, note-le dans l\'onglet COMMANDES. Dernière mise à jour : ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm')).setFontColor('#777777');
   sh.getRange(H, 1, 1, COLS.length).setValues([COLS]).setBackground(DY.NUIT).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
   if (L.length) {
@@ -372,7 +382,7 @@ function dy_ongletCommandes_(ss, C) {
     dy_proteger_(sh, ['A' + L0 + ':' + lettreFin + L1, lettre(cTot + 1) + L0 + ':' + lettre(cTot + 4) + L1],
       'Colonnes grises remplies par le CRM — ne pas modifier');
   }
-  const regle = SpreadsheetApp.newDataValidation().requireValueInList(C.liste.map(p => p.lib), true).setAllowInvalid(false).build();
+  const regle = SpreadsheetApp.newDataValidation().requireValueInList(C.liste.map(p => p.lib).concat([DY.NOUVEAU]), true).setAllowInvalid(false).build();
   sh.getRange(L0, 4, n, 1).setDataValidation(regle);
   return sh;
 }
@@ -388,64 +398,96 @@ function dy_formeCommandes_(sh) {
   sh.setRowHeight(DY.CDE_HDR, 42);
   sh.setRowHeightsForced(DY.CDE_HDR + 1, DY.CDE_LIGNES, 24);
   sh.getRange(DY.CDE_HDR + 1, 1, DY.CDE_LIGNES, nbC).setVerticalAlignment('middle');
+  sh.getRange(DY.CDE_HDR + 1, nbC, DY.CDE_LIGNES, 1).setWrap(false);
+  sh.hideColumns(nbC + 1);
   sh.setHiddenGridlines(true);
 }
 
-/** Statut des lignes ouvertes et couleurs : jaune = à remplir, vert = reçu, rose = bloqué. */
+/** 23/12 : lignes « Déjà en stock » et « NE PAS COCHER » → facture à saisir. « Partenaires Rebus » : ces maillots ont été reclassés en « Maillot partenaire » le 21/10. */
+function dy_versRegularisation_(sh) {
+  const L0 = DY.CDE_HDR + 1, nbC = dy_colsCommande_().length;
+  sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).getValues().forEach((r, i) => {
+    if (!/^(✅ Déjà en stock|⛔ NE PAS COCHER)/.test(String(r[nbC - 1]))) return;
+    if (/rebus/i.test(String(r[0]))) {
+      const p = { 'Maillot Domicile Bleu Nuit': 'Maillot partenaire Bleu Nuit', 'Maillot Extérieur Blanc': 'Maillot partenaire Blanc' }[String(r[3]).trim()];
+      if (p) sh.getRange(L0 + i, 4).setValue(p);
+    }
+    sh.getRange(L0 + i, nbC - 1).setValue(false);
+    sh.getRange(L0 + i, nbC).setValue(DY.REGUL);
+  });
+}
+
+/** Statuts, mémoire et couleurs : jaune = à remplir, vert = enregistré, rose = bloqué ou facture attendue. Une ligne enregistrée ne change plus. */
 function dy_statuts_(sh) {
-  const L0 = DY.CDE_HDR + 1, cols = dy_colsCommande_(), nbC = cols.length, k0 = DY.CDE_DEBUT.length, nT = DY.TAILLES.length;
-  const v = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).getValues();
+  const L0 = DY.CDE_HDR + 1, cols = dy_colsCommande_(), nbC = cols.length, k0 = DY.CDE_DEBUT.length, nT = DY.TAILLES.length, kF = k0 + nT;
+  const v = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC + 1).getValues(), remis = [];
   const fonds = v.map((r, i) => {
     let st = String(r[nbC - 1] || '');
-    const rempli = String(r[3] || '').trim() && r.slice(k0, k0 + nT).some(q => Number(q) > 0);
+    const mem = dy_memoire_(r[nbC]), tailles = r.slice(k0, kF).map(q => (q === '' || q === null ? '' : Number(q)));
+    const rempli = String(r[3] || '').trim() && tailles.some(q => q > 0);
     if (!st || /^(📦|⚠|Commandé)/.test(st)) {
       const manque = [r[1] ? '' : 'la date', String(r[2] || '').trim() ? '' : 'le fournisseur'].filter(String);
-      const n = !rempli ? '' : (manque.length ? '⚠ Commande à compléter : il manque ' + manque.join(' et ')
+      const n = String(r[3]).trim() === DY.NOUVEAU ? '⚠ Nouveau produit : écris son nom en colonne A et préviens Clément, il le crée dans le catalogue'
+        : !rempli ? '' : (manque.length ? '⚠ Commande à compléter : il manque ' + manque.join(' et ')
         : '📦 Commandé' + (r[1] instanceof Date ? ' le ' + Utilities.formatDate(r[1], 'Europe/Paris', 'dd/MM/yyyy') : '') + ', pas encore livré');
       if (n !== st) { sh.getRange(L0 + i, nbC).setValue(n); st = n; }
+      // quantités commandées retenues tant que la livraison n'est pas commencée (ni prix, ni facture, ni prénom)
+      const livraison = [r[kF + 1], r[kF + 2], r[kF + 3]].some(x => String(x === null ? '' : x).trim() !== '');
+      if (!livraison) {
+        const m = rempli ? JSON.stringify({ c: tailles.map(q => q || 0) }) : '';
+        if (m !== String(r[nbC] || '')) sh.getRange(L0 + i, nbC + 1).setValue(m);
+      }
+    } else if (/^(✅|🧾)/.test(st)) {   // ligne enregistrée : ses quantités ne bougent plus
+      if (!mem.r) sh.getRange(L0 + i, nbC + 1).setValue(JSON.stringify({ r: tailles }));
+      else if (JSON.stringify(mem.r) !== JSON.stringify(tailles)) { sh.getRange(L0 + i, k0 + 1, 1, nT).setValues([mem.r]); remis.push(L0 + i); }
     }
     const coche = /^✅/.test(st) ? true : (/^⛔/.test(st) ? false : r[nbC - 2]);
     if (coche !== r[nbC - 2]) sh.getRange(L0 + i, nbC - 1).setValue(coche);   // une ligne reçue reste cochée, une ligne bloquée ne se coche pas
-    const f = /^✅/.test(st) ? DY.VERT : (/^(⛔|🔒)/.test(st) ? DY.ROSE : null);
-    return cols.map((c, k) => f || (k === k0 + nT || k === nbC - 1 ? DY.GRIS : DY.JAUNE));
+    const f = /^✅/.test(st) ? DY.VERT : (/^(⛔|🔒|🧾)/.test(st) ? DY.ROSE : null);
+    const aEcrire = k => k === 1 || k === 2 || (k > kF && k < nbC - 1);
+    return cols.map((c, k) => (/^🧾/.test(st) && aEcrire(k) ? DY.JAUNE : f || (k === kF || k === nbC - 1 ? DY.GRIS : DY.JAUNE)));
   });
   sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).setBackgrounds(fonds);
+  if (remis.length) sh.getRange('A4').setValue('Ligne ' + remis.join(', ') + ' déjà enregistrée : ses quantités ont été remises. Pour corriger un stock : onglet ' + FB.T.BTQ + '.').setFontColor('#c00000').setFontWeight('bold');
 }
 
 function dy_traiterCommandes_(sh, C) {
   const L0 = DY.CDE_HDR + 1, nbC = dy_colsCommande_().length;
   const cRecu = nbC - 2;   // index 0-based de « ✅ Reçu au dépôt » (la dernière colonne est « Statut »)
-  const v = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).getValues();
+  const v = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC + 1).getValues();
   const out = [];
   v.forEach((r, i) => {
-    if (r[cRecu] !== true) return;
-    if (/^(✅|⛔|🔒)/.test(String(r[nbC - 1] || ''))) return;
-    const ligne = L0 + i;
+    const st = String(r[nbC - 1] || '');
+    if (r[cRecu] !== true || /^(✅|⛔|🔒)/.test(st)) return;
+    const ligne = L0 + i, regul = /^🧾/.test(st);
     let msg;
     sh.getRange(ligne, nbC).setValue('🔒 Enregistrement en cours : ne pas recocher'); SpreadsheetApp.flush();
-    try { msg = '✅ ' + dy_recevoir_(r, C); }
+    try { msg = '✅ ' + (regul ? dy_regulariser_(r, C) : dy_recevoir_(r, C) + dy_reste_(sh, r, ligne)); }
     catch (e) {
       msg = e.partiel ? '🔒 Arrêt pendant l\'enregistrement (' + e.message + ') : ne pas recocher, prévenir Clément'
-                      : '❌ ' + e.message + ' — rien n\'a été enregistré';
+        : regul ? DY.REGUL + ' ❌ ' + e.message + ', rien n\'a été enregistré.' : '❌ ' + e.message + ' — rien n\'a été enregistré';
       if (!e.partiel) sh.getRange(ligne, cRecu + 1).setValue(false);
     }
     sh.getRange(ligne, nbC).setValue(msg);
-    out.push('ligne ' + ligne + ' ' + msg);
+    out.push('ligne ' + ligne + ' ' + (regul && !/^(✅|🔒)/.test(msg) ? '❌' + msg.split('❌')[1] : msg));
   });
   return out;
 }
 
-function dy_recevoir_(r, C) {
-  const nT = DY.TAILLES.length, k0 = DY.CDE_DEBUT.length, kF = k0 + nT;
-  const lib = String(r[3] || '').trim();
+/** Contrôles communs à une livraison et à une facture de pièces déjà en stock. */
+function dy_lireLigne_(r, C) {
+  const k0 = DY.CDE_DEBUT.length, kF = k0 + DY.TAILLES.length, lib = String(r[3] || '').trim();
   if (!lib) throw new Error('choisis le produit (colonne D)');
+  if (lib === DY.NOUVEAU) throw new Error('nouveau produit : Clément doit d\'abord le créer, puis tu le choisis dans la liste');
   const cols = C.idx[lib];
-  if (!cols) throw new Error('produit « ' + lib + ' » absent du catalogue du CRM');
+  if (!cols) throw new Error('produit « ' + lib + ' » absent du catalogue');
   const prix = Number(r[kF + 1]), fact = String(r[kF + 2] || '').trim(), qui = String(r[kF + 3] || '').trim();
   if (!qui) throw new Error('prénom obligatoire (colonne « Saisi par »)');
+  if (!r[1]) throw new Error('date de la commande obligatoire (colonne B)');
   if (!String(r[2] || '').trim()) throw new Error('fournisseur obligatoire (colonne C)');
   if (!fact) throw new Error('n° de facture obligatoire');
-  if (!(prix > 0)) throw new Error('prix d\'achat HT unitaire obligatoire');
+  if (/^pf\b|pro\s?-?forma|devis/i.test(fact)) throw new Error('« ' + fact + ' » n\'est pas une facture (proforma ou devis) : demande la facture définitive');
+  if (!(prix > 0)) throw new Error('prix d\'achat HT la pièce obligatoire');
   const lignes = [], manque = [];
   DY.TAILLES.forEach((t, k) => {
     const brut = r[k0 + k];
@@ -453,17 +495,49 @@ function dy_recevoir_(r, C) {
     const q = Number(brut);
     if (!(q >= 0) || Math.round(q) !== q) throw new Error('quantité invalide en ' + t);
     if (!q) return;
-    if (!cols[t]) manque.push(t); else lignes.push({ ref: cols[t].ref, R: q });
+    if (!cols[t]) manque.push(t); else lignes.push({ ref: cols[t].ref, q: q });
   });
   if (manque.length) throw new Error('taille(s) ' + manque.join(', ') + ' absente(s) du catalogue pour ' + lib + ' : prévenir Clément pour créer la référence');
   if (!lignes.length) throw new Error('aucune quantité saisie');
-  const total = lignes.reduce((s, l) => s + l.R, 0);
-  dy_avecAuteur_(qui, () => dy_sur_(() => enregistrerReception({
-    lignes: lignes, prix_achat: prix, reference: fact,
-    fournisseur: String(r[2]).trim()
+  return { lib: lib, prix: prix, fact: fact, qui: qui, lignes: lignes, total: lignes.reduce((s, l) => s + l.q, 0) };
+}
+
+function dy_recevoir_(r, C) {
+  const x = dy_lireLigne_(r, C);
+  dy_avecAuteur_(x.qui, () => dy_sur_(() => enregistrerReception({
+    lignes: x.lignes.map(l => ({ ref: l.ref, R: l.q })), prix_achat: x.prix, reference: x.fact, fournisseur: String(r[2]).trim(),
+    deuxieme: /2\s*e(me)?\s+livraison/i.test(String(r[0]))
   })));
-  return 'Reçu le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') + ' par ' + qui + ' : '
-    + total + ' pièce(s) entrée(s) au dépôt (facture ' + fact + ')';
+  return 'Reçu le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') + ' par ' + x.qui + ' : '
+    + x.total + ' pièce(s) entrée(s) au dépôt (facture ' + x.fact + ')';
+}
+
+/** Facture de pièces déjà en stock : achat et prix enregistrés, quantités inchangées. */
+function dy_regulariser_(r, C) {
+  const x = dy_lireLigne_(r, C);
+  const id = [r[0], x.lib, x.lignes.map(l => l.ref + ':' + l.q).join(',')].join('|');
+  const m = dy_avecAuteur_(x.qui, () => dy_sur_(() => enregistrerRegularisation({ id: id, lignes: x.lignes, prix_achat: x.prix, reference: x.fact,
+    fournisseur: String(r[2]).trim(), date: r[1] instanceof Date ? r[1] : null })));
+  return 'Facture ' + x.fact + ' enregistrée le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy') + ' par ' + x.qui + ' : ' + m + ' (pièces déjà en stock, stock inchangé)';
+}
+
+/** Mémoire de la ligne (colonne masquée après Statut) : quantités commandées tant que c'est ouvert, quantités reçues ensuite. */
+function dy_memoire_(txt) { try { return JSON.parse(String(txt || '')) || {}; } catch (e) { return {}; } }
+
+/** Livraison partielle : le reste (commandé − reçu) est remis sur la première ligne libre. */
+function dy_reste_(sh, r, ligne) {
+  const k0 = DY.CDE_DEBUT.length, nT = DY.TAILLES.length, nbC = dy_colsCommande_().length, L0 = DY.CDE_HDR + 1;
+  const cde = dy_memoire_(r[nbC]).c;
+  if (!cde) return '';
+  const reste = cde.map((q, k) => Math.max(0, (Number(q) || 0) - (Number(r[k0 + k]) || 0))), n = reste.reduce((a, b) => a + b, 0);
+  if (!n) return '';
+  const total = cde.reduce((a, b) => a + (Number(b) || 0), 0);
+  try {
+    const libre = sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).getValues().findIndex(x => !String(x[0]).trim() && !String(x[3]).trim() && !String(x[nbC - 1]).trim());
+    if (libre < 0) return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : plus de ligne libre, note le reste';
+    sh.getRange(L0 + libre, 1, 1, k0 + nT).setValues([[r[0], r[1], r[2], r[3]].concat(reste.map(q => q || ''))]);
+    return ' · livraison partielle : le reste (' + n + ' sur ' + total + ') est ligne ' + (L0 + libre);
+  } catch (e) { return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : note le reste sur une nouvelle ligne'; }
 }
 
 /** Reprend une fois les commandes saisies par Dylan dans « Commandes Boutique » de l'Inventaire. */
@@ -561,6 +635,9 @@ function dy_ongletJournal_(ss, C) {
   sh.getRange(L0, 2, n, 1).setDataValidation(liste(DY.LIEUX.map(l => l[1])));
   sh.getRange(L0, 3, n, 1).setDataValidation(liste(C.liste.map(p => p.lib)));
   sh.getRange(L0, 4, n, 1).setDataValidation(liste(DY.TAILLES));
+  // bénéficiaires déjà connus proposés (même orthographe = même cumul pour le seuil de TVA), un nouveau nom reste possible
+  const connus = sb_mouvementsExercice_().map(m => m.beneficiaire.trim()).filter((b, i, a) => b && a.indexOf(b) === i).sort().slice(0, 400);
+  if (connus.length) sh.getRange(L0, 7, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(connus, true).setAllowInvalid(true).build());
   sh.getRange(L0, 6, n, 1).setDataValidation(liste(sb_enveloppes_().filter(e => e.actif).map(e => e.nom)));
   return sh;
 }
@@ -615,20 +692,21 @@ function dy_sortir_(r, C, pts) {
   if (!(q > 0) || Math.round(q) !== q) throw new Error('quantité invalide');
   const motif = String(r[5] || '').trim();
   if (!motif) throw new Error('choisis le motif (colonne F)');
-  if (!(x.cout > 0)) throw new Error('prix d\'achat inconnu pour ' + lib + ' ' + t + ' : prévenir Clément (sans lui, la valeur du cadeau serait de 0 €)');
+
   const d = r[0] instanceof Date ? Utilities.formatDate(r[0], 'Europe/Paris', 'dd/MM/yyyy') : '';
+  const suite = x.cout > 0 ? '' : '\n⚠ prix d\'achat inconnu : valeur à compléter (signalé dans FINANCES)';
   return dy_avecAuteur_(qui, () => dy_sur_(() => enregistrerDotation({
     ref: x.ref, point: point, quantite: q, enveloppe: motif,
     beneficiaire: String(r[6] || '').trim(), match: String(r[7] || '').trim(), demandeur: qui,
     commentaire: 'Journal du fichier boutique' + (d ? ' · sortie du ' + d : '')
-  })));
+  }))) + suite;
 }
 
 function dy_remplirJournal_(sh, D) {
   const H = DY.SOR_HDR + DY.SOR_LIGNES + 3, nbC = DY.JRN_COLS.length;
   D = D || fb_donnees_();
   const nom = {};
-  sb_lireProduits_().rows.forEach(x => { if (x.ref) nom[x.ref] = [dy_libelle_(x).lib, x.taille || 'TU']; });
+  sb_lireProduits_().rows.forEach(x => { if (x.ref) nom[x.ref] = [dy_libelle_(x).lib, fb_taille_(x.taille)]; });
   const lignes = (D.journal || []).map(j => ({
     d: j.d instanceof Date && j.d.getTime() > 0 ? new Date(j.d.getTime()) : '',
     v: [j.match, j.boutique, j.type, j.ref, j.article, j.taille, j.q, j.pu, j.ca, j.paiement,
@@ -680,9 +758,8 @@ function dy_avecAuteur_(qui, fn) {
 }
 
 function dy_sur_(fn) {
-  const nb = () => { const s = SpreadsheetApp.getActive().getSheetByName(SB.ONGLET_MOUVEMENTS); return s ? s.getLastRow() : 0; };
-  const avant = nb();
-  try { return fb_sansSynthese_(fn); } catch (e) { e.partiel = nb() > avant; throw e; }
+  const avant = SB_ECRITURES_;
+  try { return fb_sansSynthese_(fn); } catch (e) { e.partiel = SB_ECRITURES_ > avant; throw e; }
 }
 
 function dy_proteger_(sh, libres, texte) {

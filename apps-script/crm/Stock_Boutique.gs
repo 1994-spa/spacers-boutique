@@ -243,11 +243,11 @@ function enregistrerReception(p) {
     const P = sb_lireProduits_();
     // 23/12/2026 : même facture + même référence + même quantité déjà entrées = refus (pas de double réception)
     const fac = sb_norm_(p.reference), shM = SpreadsheetApp.getActive().getSheetByName(SB.ONGLET_MOUVEMENTS);
-    if (fac && shM && shM.getLastRow() > 1) {
+    if (fac && !p.deuxieme && shM && shM.getLastRow() > 1) {
       const m = shM.getDataRange().getValues(), k = n => m[0].indexOf(n);
       const deja = lignes.filter(l => m.some(r => r[k('type')] === 'ENTREE_ACHAT' && sb_norm_(r[k('reference')]) === fac &&
         String(r[k('ref_boutique')]).trim() === l.ref && Number(r[k('quantite')]) === l.q)).map(l => l.ref + ' × ' + l.q);
-      if (deja.length) throw new Error('facture ' + p.reference + ' déjà entrée au dépôt pour ' + deja.join(', ') + ' (vraie 2e livraison identique : ajoute « -2 » au n° de facture)');
+      if (deja.length) throw new Error('facture ' + p.reference + ' déjà entrée au dépôt pour ' + deja.join(', ') + ' (si c\'est vraiment une 2e livraison, écris « 2e livraison » dans la colonne Commande)');
     }
     let achats = null;
     try { achats = sb_onglet_(SB.ONGLETS.ACHATS); } catch (e) { achats = null; }
@@ -284,6 +284,57 @@ function enregistrerReception(p) {
     return (total ? total + ' article(s) entré(s) en réserve' : 'Aucune entrée') +
            (nouveauPV !== null ? ' · prix de vente TTC ' + p.modele + ' : ' + nouveauPV + ' €' : '') + '.';
   });
+}
+
+/**
+ * 23/12/2026 — Facture de pièces DÉJÀ en stock (entrées par comptage) : enregistre l'achat et le vrai prix, sans bouger les quantités.
+ * p : { id (unique par ligne de commande), lignes: [{ ref, q }], prix_achat, reference, fournisseur, date }
+ * Coût = moyenne pondérée des achats enregistrés pour la référence (le coût provisoire n'entre pas dans le calcul).
+ * Trace : 02_ACHATS (« Régularisation, sans entrée ») et 11_MOUVEMENTS_STOCK (REGUL_ACHAT, quantité 0, valeur = effet sur la valeur du stock).
+ */
+function enregistrerRegularisation(p) {
+  return sb_avecVerrou_(() => {
+    const prix = sb_num_(p.prix_achat), fac = String(p.reference || '').trim(), id = String(p.id || '').trim();
+    const lignes = (p.lignes || []).map(l => ({ ref: l.ref, q: Math.round(sb_num_(l.q)) })).filter(l => l.q > 0);
+    if (!(prix > 0)) throw new Error('prix d\'achat HT obligatoire');
+    if (!fac || !id || !lignes.length) throw new Error('facture, commande et quantités obligatoires');
+    const P = sb_lireProduits_(), sh = sb_onglet_(SB.ONGLETS.ACHATS), c = sb_assurerColonnes_(sh, ['id_ligne']);
+    lignes.forEach(l => sb_trouverRef_(P, l.ref));
+    const n = sh.getLastRow() - 1, A = n > 0 ? sh.getRange(2, 1, n, sh.getLastColumn()).getValues() : [], g = (r, k) => (c[k] ? r[c[k] - 1] : '');
+    if (A.some(r => String(g(r, 'id_ligne')).trim() === id)) throw new Error('facture déjà enregistrée pour cette ligne');
+    const total = Math.round(lignes.reduce((s, l) => s + l.q * prix, 0) * 100) / 100;
+    const F = sb_factureDrive_(fac);
+    if (F && F.ht > 0) {
+      const deja = A.filter(r => sb_norm_(g(r, 'reference_pennylane')) === sb_norm_(fac)).reduce((s, r) => s + sb_num_(g(r, 'cout_total')), 0);
+      if (deja + total > F.ht + 1) throw new Error('le total dépasserait la facture (' + (deja + total).toFixed(2) + ' € HT pour une facture de ' + F.ht.toFixed(2) + ' € HT)');
+    }
+    lignes.forEach(l => {
+      const x = sb_trouverRef_(P, l.ref);
+      SB_ECRITURES_++;
+      const row = new Array(sh.getLastColumn()).fill(''), set = (k, v) => { if (c[k]) row[c[k] - 1] = v; };
+      set('date', (F && F.date) || p.date || new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit); set('categorie', x.categorie);
+      set('quantite', l.q); set('cout_unitaire', prix); set('cout_total', Math.round(l.q * prix * 100) / 100); set('compte_pennylane', SB.COMPTE_ACHATS);
+      set('reference_pennylane', fac); set('ref_boutique', x.ref); set('point_reception', 'Régularisation, sans entrée'); set('id_ligne', id);
+      sh.appendRow(row);
+      let q = l.q, v = l.q * prix;
+      A.filter(r => String(g(r, 'ref_boutique')).trim() === x.ref).forEach(r => { q += sb_num_(g(r, 'quantite')); v += sb_num_(g(r, 'cout_total')); });
+      const avant = x.cout, apres = Math.round(v / q * 100) / 100, stock = Math.max(0, x.R + x.B1 + x.B2);
+      sb_set_(P, x, 'cout', apres);
+      sb_mouvement_({ type: 'REGUL_ACHAT', ref_boutique: x.ref, produit: x.produit, point: 'R', quantite: 0, cout_unitaire: apres,
+        valeur: Math.round(stock * (apres - avant) * 100) / 100, reference: fac, commentaire: 'Facture de pièces déjà en stock : ' + l.q + ' à ' + prix + ' € HT (coût ' + avant + ' → ' + apres + ')' });
+    });
+    rafraichirSynthese_();
+    return lignes.reduce((s, l) => s + l.q, 0) + ' pièces, ' + total.toFixed(2).replace('.', ',') + ' € HT';
+  });
+}
+
+/** Facture du dossier Drive (17_FACTURES) : { ht, date } ou null. */
+function sb_factureDrive_(num) {
+  const sh = SpreadsheetApp.getActive().getSheetByName('17_FACTURES');
+  if (!sh || sh.getLastRow() < 2) return null;
+  const v = sh.getDataRange().getValues(), h = v[0].map(x => String(x).trim()), k = n => h.indexOf(n);
+  const r = v.slice(1).find(x => sb_norm_(x[k('n° facture')]) && sb_norm_(x[k('n° facture')]) === sb_norm_(num));
+  return r ? { ht: sb_num_(r[k('montant HT')]), date: r[k('date facture')] instanceof Date ? r[k('date facture')] : null } : null;
 }
 
 /** Répartition de la réserve vers les stands : quantités par taille pour Grand Public et VIP. */
@@ -415,6 +466,13 @@ function enregistrerInventaire(p) {
     rafraichirSynthese_();
     return ecarts.length ? ecarts.length + ' écart(s) corrigé(s) : ' + ecarts.join(' · ') : 'Inventaire conforme, aucun écart.';
   });
+}
+
+/** Inventaire du panneau latéral : mêmes gardes que COMPTAGE. */
+function sb_inventairePanneau(p) {
+  const m = fb_refusNonSync_(fb_donnees_()); if (m) throw new Error(m);
+  cm_gardeComptage_();
+  return enregistrerInventaire(p);
 }
 
 /** Retrait au comptoir d'un article acheté en ligne (le stock a déjà été sorti à la vente). */
@@ -718,7 +776,9 @@ function sb_trouverRef_(P, ref) {
   return x;
 }
 
+var SB_ECRITURES_ = 0;
 function sb_set_(P, x, champ, val) {
+  SB_ECRITURES_++;
   if (!P.c[champ]) throw new Error('Colonne « ' + champ + ' » absente de 03_PRODUITS.');
   P.sh.getRange(x.ligne, P.c[champ]).setValue(val);
   const alias = { stock_R: 'R', stock_B1: 'B1', stock_B2: 'B2', ref_boutique: 'ref' };
