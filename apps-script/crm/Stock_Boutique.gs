@@ -252,6 +252,7 @@ function enregistrerReception(p) {
     let achats = null;
     try { achats = sb_onglet_(SB.ONGLETS.ACHATS); } catch (e) { achats = null; }
     const ca = achats ? sb_cols_(achats) : {};
+    const F = fac && lignes.length ? sb_controleFacture_(achats, ca, p.reference, lignes, prixAchat, p.deuxieme) : null;
     let total = 0;
 
     lignes.forEach(l => {
@@ -267,7 +268,7 @@ function enregistrerReception(p) {
       if (achats) {
         const ligneA = new Array(achats.getLastColumn()).fill('');
         const set = (k, v) => { if (ca[k]) ligneA[ca[k] - 1] = v; };
-        set('date', new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit);
+        set('date', (F && F.date) || new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit);
         set('categorie', x.categorie); set('quantite', l.q); set('cout_unitaire', prixAchat);
         set('cout_total', Math.round(l.q * prixAchat * 100) / 100); set('compte_pennylane', SB.COMPTE_ACHATS);
         set('reference_pennylane', p.reference || ''); set('ref_boutique', x.ref); set('point_reception', 'Réserve');
@@ -301,31 +302,43 @@ function enregistrerRegularisation(p) {
     const P = sb_lireProduits_(), sh = sb_onglet_(SB.ONGLETS.ACHATS), c = sb_assurerColonnes_(sh, ['id_ligne']);
     lignes.forEach(l => sb_trouverRef_(P, l.ref));
     const n = sh.getLastRow() - 1, A = n > 0 ? sh.getRange(2, 1, n, sh.getLastColumn()).getValues() : [], g = (r, k) => (c[k] ? r[c[k] - 1] : '');
-    if (A.some(r => String(g(r, 'id_ligne')).trim() === id)) throw new Error('facture déjà enregistrée pour cette ligne');
+    // reprise après une panne : la ligne de 02_ACHATS est écrite en dernier, une taille qui l'a déjà est sautée
+    const faites = {}; A.forEach(r => { if (String(g(r, 'id_ligne')).trim() === id) faites[String(g(r, 'ref_boutique')).trim()] = 1; });
+    const reste = lignes.filter(l => !faites[l.ref]);
+    if (!reste.length) throw new Error('facture déjà enregistrée pour cette ligne');
+    const F = sb_controleFacture_(sh, c, fac, reste, prix, false);
     const total = Math.round(lignes.reduce((s, l) => s + l.q * prix, 0) * 100) / 100;
-    const F = sb_factureDrive_(fac);
-    if (F && F.ht > 0) {
-      const deja = A.filter(r => sb_norm_(g(r, 'reference_pennylane')) === sb_norm_(fac)).reduce((s, r) => s + sb_num_(g(r, 'cout_total')), 0);
-      if (deja + total > F.ht + 1) throw new Error('le total dépasserait la facture (' + (deja + total).toFixed(2) + ' € HT pour une facture de ' + F.ht.toFixed(2) + ' € HT)');
-    }
-    lignes.forEach(l => {
+    reste.forEach(l => {
       const x = sb_trouverRef_(P, l.ref);
       SB_ECRITURES_++;
       const row = new Array(sh.getLastColumn()).fill(''), set = (k, v) => { if (c[k]) row[c[k] - 1] = v; };
       set('date', (F && F.date) || p.date || new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit); set('categorie', x.categorie);
       set('quantite', l.q); set('cout_unitaire', prix); set('cout_total', Math.round(l.q * prix * 100) / 100); set('compte_pennylane', SB.COMPTE_ACHATS);
       set('reference_pennylane', fac); set('ref_boutique', x.ref); set('point_reception', 'Régularisation, sans entrée'); set('id_ligne', id);
-      sh.appendRow(row);
       let q = l.q, v = l.q * prix;
       A.filter(r => String(g(r, 'ref_boutique')).trim() === x.ref).forEach(r => { q += sb_num_(g(r, 'quantite')); v += sb_num_(g(r, 'cout_total')); });
       const avant = x.cout, apres = Math.round(v / q * 100) / 100, stock = Math.max(0, x.R + x.B1 + x.B2);
       sb_set_(P, x, 'cout', apres);
       sb_mouvement_({ type: 'REGUL_ACHAT', ref_boutique: x.ref, produit: x.produit, point: 'R', quantite: 0, cout_unitaire: apres,
         valeur: Math.round(stock * (apres - avant) * 100) / 100, reference: fac, commentaire: 'Facture de pièces déjà en stock : ' + l.q + ' à ' + prix + ' € HT (coût ' + avant + ' → ' + apres + ')' });
+      sh.appendRow(row);
     });
     rafraichirSynthese_();
     return lignes.reduce((s, l) => s + l.q, 0) + ' pièces, ' + total.toFixed(2).replace('.', ',') + ' € HT';
   });
+}
+
+/** Une facture ne se compte qu'une fois : même taille, même quantité et même prix déjà notés, ou total au-dessus de la facture = refus. */
+function sb_controleFacture_(achats, c, fac, lignes, prix, deuxieme) {
+  const F = sb_factureDrive_(fac), n = achats ? achats.getLastRow() - 1 : 0, g = (r, k) => (c[k] ? r[c[k] - 1] : '');
+  const A = n > 0 ? achats.getRange(2, 1, n, achats.getLastColumn()).getValues().filter(r => sb_norm_(g(r, 'reference_pennylane')) === sb_norm_(fac)) : [];
+  const deux = deuxieme ? [] : lignes.filter(l => A.some(r => String(g(r, 'ref_boutique')).trim() === l.ref && sb_num_(g(r, 'quantite')) === l.q && Math.abs(sb_num_(g(r, 'cout_unitaire')) - prix) < 0.005));
+  if (deux.length) throw new Error('facture ' + fac + ' déjà notée pour ' + deux.map(l => l.ref + ' × ' + l.q).join(', '));
+  if (F && F.ht > 0) {
+    const deja = A.reduce((s, r) => s + sb_num_(g(r, 'cout_total')), 0), total = lignes.reduce((s, l) => s + l.q * prix, 0);
+    if (deja + total > F.ht + 1) throw new Error('le total dépasserait la facture (' + (deja + total).toFixed(2) + ' € HT pour une facture de ' + F.ht.toFixed(2) + ' € HT)');
+  }
+  return F;
 }
 
 /** Facture du dossier Drive (17_FACTURES) : { ht, date } ou null. */

@@ -4,7 +4,7 @@ const DIR = path.join(__dirname, '../../apps-script/crm');
 const { creerContexte } = require('../fichier_boutique/harnais');
 let ok = 0; const check = (c, m) => { assert(c, m); ok++; console.log('  ✓ ' + m); };
 const T = creerContexte(), { ctx, crm } = T, run = c => vm.runInContext(c, ctx);
-['Onglets_Dylan', 'Finances_Boutique', 'Sync_EnBoutique', 'MAJ_Tablette_Boutique', 'Recalage_Elise'].forEach(f => vm.runInContext(fs.readFileSync(path.join(DIR, f + '.gs'), 'utf8'), ctx));
+['Onglets_Dylan', 'Finances_Boutique', 'Sync_EnBoutique', 'MAJ_Tablette_Boutique', 'Recalage_Elise', 'Transferts_Boutique'].forEach(f => vm.runInContext(fs.readFileSync(path.join(DIR, f + '.gs'), 'utf8'), ctx));
 run('var GESTION_AUTEUR_ = ""; function logDiag() {}');
 const P = crm.insertSheet('03_PRODUITS');
 [['produit', 'categorie', 'prix_vente', 'cout', 'stock_B1', 'stock_B2', 'actif', 'ref_boutique', 'modele', 'taille', 'seuil_alerte', 'stock_R'],
@@ -20,7 +20,7 @@ V.appendRow([new Date(2026, 11, 5, 20), 'tablette', 's2', '', 'Short - M', '', 1
 crm.insertSheet('21_LIGNES_LIVE').appendRow(['ID vente', 'Horodatage', 'ID événement Tickie', 'Boutique', 'Réf.', 'Produit', 'Catégorie', 'Qté', 'PU TTC', 'CA TTC', 'Mode']);
 const CAL = crm.insertSheet('04b_CALENDRIER'); CAL.appendRow(['ID événement Tickie', 'Date', 'Heure', 'Match', "Adversaire Spacer's", 'Statut', 'Tablettes', 'Jauge']);
 const CL = crm.insertSheet('26b_CLOTURES_TABLETTE'); CL.appendRow(['cle', 'cloture_le', 'match', 'date_match', 'boutique', 'session', 'saisi_par', 'type', 'terminal', 'tablette_EUR', 'compte_EUR', 'ecart_EUR']);
-CL.appendRow(['a', '', "Spacer's vs Nice", new Date(2026, 11, 5), 'B1', 's', 'Elise', 'CB', '', 30, 25, -5]); CL.appendRow(['b', '', "Spacer's vs Nice", new Date(2026, 11, 5), 'B2', 's', 'Elise', 'CB', '', 40, '', '']);
+CL.appendRow(['a', new Date(2026, 11, 5, 21), "Spacer's vs Nice", new Date(2026, 11, 5), 'B1', 's', 'Elise', 'CB', '', 30, 25, -5]); CL.appendRow(['b', '', "Spacer's vs Nice", new Date(2026, 11, 5), 'B2', 's', 'Elise', 'CB', '', 40, '', '']);
 run('installerFichierBoutique()'); run('fb_activerCRM_()');
 const F = T.fichiers[T.props.FICHIER_BOUTIQUE_ID];
 run('dy_tourner_(false)'); run('bs_basculer()');
@@ -69,6 +69,16 @@ check(+s('MAI-BNU-M').split('/')[0] === +avP.split('/')[0] + 2 && /partielle : l
 check(C.get(11, 1) === 'B5' && C.get(11, 11) === 4 && C.get(11, 12) === '' && /^📦/.test(C.get(11, N)), 'le reste (4 M) est remis tout seul sur une nouvelle ligne');
 C.getRange(20, 11).setValue(50); run('dy_tourner_(false)');
 check(C.get(20, 11) === 2 && /déjà enregistrée/.test(C.get(4, 1)), 'quantité d\'une ligne reçue modifiée : remise à la valeur reçue');
+// livraison partielle : prix saisi dès la commande, puis mise à jour automatique avant la coche
+cde(22, ligne('B6', new Date(2026, 11, 18), 'FULL ACE', 'Maillot Domicile Bleu Nuit', '', 10, 30, 'FA22', 'Dylan', false)); run('dy_tourner_(false)');
+C.getRange(22, 12).setValue(''); run('dy_tourner_(false)'); C.getRange(22, 12).setValue(6); run('dy_tourner_(false)'); run('dy_tourner_(false)');
+check(/^📦 6 sur 10/.test(C.get(22, N)), 'chiffre baissé : « 6 sur 10 » affiché, la commande n\'est pas oubliée');
+C.getRange(23, 2).setValue(new Date()); C.getRange(22, 21).setValue(true); run('dy_tourner_(false)');
+const lr = +(/est ligne (\d+)/.exec(C.get(22, N)) || [])[1];
+check(/partielle : le reste \(4 sur 10\)/.test(C.get(22, N)) && C.get(lr, 12) === 4 && lr !== 23, 'le reste (4 L) revient, sans écraser une ligne commencée');
+C.getRange(22, 18).setValue(99); C.getRange(22, 4).setValue('Écharpe'); run('dy_tourner_(false)');
+check(C.get(22, 18) === 30 && C.get(22, 4) === 'Maillot Domicile Bleu Nuit', 'ligne reçue : prix et produit figés aussi');
+[lr, 23].forEach(l => { for (let c = 1; c <= N + 1; c++) C.getRange(l, c).setValue(c === 21 ? false : ''); });
 // facture de pièces déjà en stock
 const F17 = crm.insertSheet('17_FACTURES'); F17.appendRow(['fichier', 'fournisseur', 'n° facture', 'date facture', 'échéance', 'montant HT', 'TVA', 'montant TTC']); F17.appendRow(['x.pdf', 'FULL ACE', 'FA77', new Date(2026, 11, 1), '', 100, 20, 120]);
 cde(12, ligne('Boutique #2', '', '', 'Short Domicile Bleu Nuit', 4, '', '', '', '', false)); C.getRange(12, N).setValue('⛔ NE PAS COCHER : x'); run('bs_basculer()');
@@ -80,6 +90,22 @@ const nA = A.getLastRow(); co(12, new Date(), 'FULL ACE', 20, 'FA77');
 const pS = P.find(8, 'SHO-M', 2);
 check(/^✅ Facture FA77/.test(C.get(12, N)) && s('SHO-M') === '0/2/0' && P.get(pS, 4) === 20 && A.getLastRow() === nA + 1, 'facture enregistrée : prix 20 €, achat noté, stock inchangé');
 ed(C, 12, 21, true); run('dy_tourner_(false)'); check(A.getLastRow() === nA + 1, 'recocher : l\'achat n\'est pas noté deux fois');
+// facture qui ne couvre qu'une partie, puis panne au milieu
+F17.appendRow(['y.pdf', 'FULL ACE', 'FA88', new Date(2026, 11, 2), '', 60, 12, 72]);
+cde(13, ligne('Boutique #2', '', '', 'Maillot Domicile Bleu Nuit', 4, 4, '', '', '', false)); C.getRange(13, N).setValue('⛔ NE PAS COCHER : x'); run('bs_basculer()');
+const avR = [s('MAI-BNU-M'), s('MAI-BNU-L')]; C.getRange(13, 12).setValue(''); C.getRange(13, 11).setValue(3); run('dy_tourner_(false)');
+co(13, new Date(), 'FULL ACE', 20, 'FA88'); run('dy_tourner_(false)');
+const l2 = +(/est ligne (\d+)/.exec(C.get(13, N)) || [])[1];
+check(/facture partielle : le reste \(5 sur 8\)/.test(C.get(13, N)) && C.get(13, 11) === 3 && /^🧾/.test(C.get(l2, N)) && C.get(l2, 12) === 4, 'facture partielle : 3 notées, les 5 autres restent en attente de facture');
+F17.appendRow(['z.pdf', 'FULL ACE', 'FA99', new Date(2026, 11, 3), '', 100, 20, 120]);
+run('__m = sb_mouvement_; __n = 0; sb_mouvement_ = function (x) { if (++__n === 2) throw new Error("panne Google"); return __m(x); }');
+const n1 = A.getLastRow(); co(l2, new Date(), 'FULL ACE', 20, 'FA99'); run('sb_mouvement_ = __m');
+check(/^🧾.*recoche/.test(C.get(l2, N)) && A.getLastRow() === n1 + 1, 'panne au milieu d\'une facture : une taille notée, message « recoche »');
+C.getRange(l2, 21).setValue(true); run('dy_tourner_(false)');
+check(/^✅/.test(C.get(l2, N)) && A.getLastRow() === n1 + 2 && avR[0] === s('MAI-BNU-M') && avR[1] === s('MAI-BNU-L'), 'reprise : seule la taille manquante est ajoutée, stock inchangé');
+cde(24, ligne('B7', new Date(), 'FULL ACE', 'Maillot Domicile Bleu Nuit', 3, '', 20, 'FA88', 'Dylan', true)); run('dy_tourner_(false)');
+check(/déjà notée/.test(C.get(24, N)) && s('MAI-BNU-M') === avR[0], 'facture déjà notée puis entrée comme livraison : refusée');
+for (let c = 1; c <= N + 1; c++) C.getRange(24, c).setValue(c === 21 ? false : '');
 P.set(pS, 4, '');
 console.log('3. JOURNAL');
 const so = (l, v) => J.getRange(l, 1, 1, 10).setValues([v]);
@@ -104,6 +130,20 @@ CAL.g = Object.fromEntries(Object.entries(CAL.g).filter(([k]) => +k.split(',')[0
 B.getRange('B4').setValue('Élise'); B.getRange(li('ECH-TU'), 15).setValue(2);
 run('sb_mouvement_ = function () { throw new Error("panne Google"); }'); val(); run('sb_mouvement_ = __o'); const apP = s('ECH-TU'); val();
 check(/^🔒/.test(B.get(li('ECH-TU'), 17)) && s('ECH-TU') === apP && B.get(li('ECH-TU'), 15) === '', 'panne pendant un réassort : 🔒, rien n\'est rejoué');
+const a7 = s('ECH-TU'); B.getRange('B4').setValue('Élise'); B.getRange(li('ECH-TU'), 15).setValue(1); val();
+check(/^🔒/.test(B.get(li('ECH-TU'), 17)) && s('ECH-TU') === a7, 'ligne 🔒 : la validation suivante ne l\'efface pas et ne la rejoue pas');
+B.getRange(li('ECH-TU'), 15).setValue(''); B.getRange(li('ECH-TU'), 17).setValue('');
+// transfert GP ↔ VIP : panne au milieu
+run('__c = tb_recevoirTransferts_; __m = sb_mouvement_; sb_mouvement_ = function () { throw new Error("panne Google"); }');
+const tr = `[{ id: 'T9', ts: Date.now(), de: 'B1', vers: 'B2', ref: 'ECH-TU', nom: 'Écharpe', qte: 2 }]`; try { run('tb_recevoirTransferts_(' + tr + ')'); } catch (e) { /* panne voulue */ }
+run('sb_mouvement_ = __m'); const tA = s('ECH-TU'); run('tb_recevoirTransferts_(' + tr + ')'); run('appliquerTransferts()');
+check(s('ECH-TU') === tA && tA !== a7, 'transfert interrompu : jamais rejoué');
+run('tb_recevoirTransferts_(' + tr.replace('T9', 'T10') + ')'); const tB = s('ECH-TU'); run('tb_recevoirTransferts_(' + tr.replace('T9', 'T10') + ')');
+check(tB !== tA && s('ECH-TU') === tB, 'transfert envoyé deux fois : appliqué une seule fois');
+// double affiche : comptage bloqué pendant le match des Spacer's
+{ const cj = h => { const o = { Date: new Date(2027, 0, 16), Heure: '14:00', Match: "France Avenir vs Mariannes 92 & Spacer's vs Saint-Nazaire", "Adversaire Spacer's": 'Saint-Nazaire' };
+  run('__l = cm_lire_'); ctx.__cal = o; run('cm_lire_ = function () { return { lignes: [__cal] }; }'); const r = run(`cm_matchEnCours_(null, new Date(2027, 0, 16, ${h}, 0))`); run('cm_lire_ = __l'); return r; };
+  check(!cj(15) && cj(18) && cj(20) && !cj(22), 'double affiche : comptage bloqué de 16 h à 21 h, libre avant'); }
 console.log('5. Inventaire : plus aucune écriture dans le stock');
 ['eb_appliquer', 'eb_auto_', 'majTabletteGP', 'majTabletteVIP', 'rc_appliquer'].forEach(f => assert.throws(() => run(f + '()'), /Bloqué depuis le 23\/12/, f)); ok++; console.log('  ✓ les 5 commandes sont bloquées');
 
@@ -115,4 +155,8 @@ const CT = crm.insertSheet('25_CONTROLES_CAISSE'); CT.appendRow(run('FB.ENTETES_
 run('majFichierBoutique()'); run('fb_activerCRM_()'); const f2 = texte('FINANCES', 11);
 check(!/Caisse pas comptée/.test(f2) && /ℹ expliqué : ticket perdu/.test(f2), 'contrôle saisi et justifié dans CAISSE : l\'alerte disparaît de FINANCES');
 const K = F.getSheetByName('CAISSE'); check(K.get(4, 2) === "Spacer's vs Nice" && K.get(15, 7) === '❌ écart à expliquer', 'CAISSE : clôture de la tablette affichée');
+CT.appendRow([new Date(), "Spacer's vs Nice", 'Boutique VIP', 40, 40, 30, -10, 0, 0, '', 0, 'Méline', 'RAS', '']);
+check(run('fb_clotures_()').some(c => c.boutique === 'VIP' && c.type === 'CB' && /^❌/.test(c.etat)), '« RAS » n\'explique pas un écart');
+CT.appendRow([new Date(2020, 0, 1), "Spacer's vs Nice", 'Boutique GP', 30, 30, 30, 0, 0, '', '', 0, 'Méline', '', '']);
+check(run('fb_clotures_()').some(c => c.boutique === 'GP' && c.type === 'CB' && c.ecart === -5), 'un ancien contrôle ne masque pas une clôture plus récente');
 console.log('\n' + ok + ' contrôles OK');

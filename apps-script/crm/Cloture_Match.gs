@@ -147,7 +147,10 @@ function cm_matchEnCours_(ss, maintenant) {
     const h = l['Heure'] instanceof Date ? Utilities.formatDate(l['Heure'], CM.TZ, 'HH:mm') : String(l['Heure'] || '18:00');
     const mm = /(\d{1,2})[:hH](\d{2})/.exec(h); if (!mm) continue;
     const debut = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(mm[1]), Number(mm[2]));
-    if (maintenant >= new Date(debut.getTime() - CM.AVANT_MATCH_MIN * 6e4) && maintenant <= new Date(debut.getTime() + CM.APRES_MATCH_MIN * 6e4))
+    // double affiche (France Avenir puis Spacer's) : l'heure du calendrier est celle du premier match, la boutique vend de 16 h à 21 h
+    const double = Number(mm[1]) < 17 && l["Adversaire Spacer's"] && /&/.test(String(l['Match'])) && !/^\s*spacer/i.test(String(l['Match']));
+    const de = double ? 120 : -CM.AVANT_MATCH_MIN, a = double ? 420 : CM.APRES_MATCH_MIN;
+    if (maintenant >= new Date(debut.getTime() + de * 6e4) && maintenant <= new Date(debut.getTime() + a * 6e4))
       return String(l["Adversaire Spacer's"] ? "Spacer's vs " + l["Adversaire Spacer's"] : l['Match'] || '') + ' à ' + h;
   }
   return '';

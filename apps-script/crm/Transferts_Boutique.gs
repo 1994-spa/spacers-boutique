@@ -63,6 +63,7 @@ function appliquerTransferts() {
       if (!x) { marquer('⚠ produit inconnu (' + (ref || nom) + ') : corriger puis vider cette cellule'); nbPb++; return; }
 
       const avant = x[de];
+      marquer('🔒 en cours : si ce message reste, vérifier les deux boutiques avant de corriger'); SpreadsheetApp.flush();   // marqué AVANT d'écrire : jamais rejoué après une panne
       sb_set_(P, x, 'stock_' + de, x[de] - q);
       sb_set_(P, x, 'stock_' + vers, x[vers] + q);
       const motif = String(g(r, 'Motif') || 'Transfert'), match = String(g(r, 'Match') || '');
