@@ -1887,7 +1887,7 @@ function ouvrirEsp(){
 let espBil=[],_bilT=0,_bilV=0,_juste=false;   // _juste : « Compte juste » vient d'être touché, le billet ou chiffre suivant repart de zéro
 function setBillet(eur){const t=Date.now();if(_juste){_juste=false;espCts=0;}
   const assez=pendV&&espCts>=Math.round(pendV.tot*100);
-  if(eur===_bilV&&espCts&&t-_bilT<(assez?1000:250))return;   // somme déjà suffisante : un 2e toucher rapide est une erreur
+  if(eur===_bilV&&espCts&&t-_bilT<(assez&&eur>=5?1000:250))return;   // somme déjà suffisante : un 2e toucher rapide est une erreur
   _bilT=t;_bilV=eur;if(!espBil.length&&espCts)espBil.push(espCts/100);espBil.push(eur);espCts+=Math.round(eur*100);mEsp();}
 function espEffacer(){_juste=false;espBil=[];espCts=0;mEsp();}
 function setExact(){if(!pendV)return;_juste=true;espBil=[];espCts=Math.round(pendV.tot*100);mEsp();}
