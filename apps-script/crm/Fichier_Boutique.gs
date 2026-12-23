@@ -528,6 +528,11 @@ function fb_validerCaisse_(sh) {
     if (manque.length) throw new Error('Ventes du ' + sb_fmt_(mD.d, 'dd/MM') + ' pas encore synchronisées (' + manque.map(b => D.nonSyncJours[j + '|' + b] + ' article(s) ' + b).join(', ') +
       ') : « Envoyer toutes les ventes » sur la tablette ' + manque.join(' et ') + ', attendre la mise à jour (10 min) puis recocher.');
   }
+  // 23/12/2026 : tant que le paiement d'une vente est « à confirmer », ni CB ni espèces ne peuvent être dites justes
+  lignes.forEach(r => {
+    const b = String(r[0]).replace('Boutique ', ''), doute = mD && mD[b] ? fb_r2_(mD[b].doute) : 0;
+    if (doute && (r[6] !== '' || r[7] !== '')) throw new Error(b + ' : ' + fb_eur_(doute) + ' au paiement à confirmer. Dis à Clément si c\'était CB ou espèces ; il le corrige, puis tu recoches.');
+  });
   const shC = sb_ongletOuCree_(FB.CONTROLES, FB.ENTETES_CONTROLES);
   const cC = sb_assurerColonnes_(shC, FB.ENTETES_CONTROLES);
   // 25/11/2026 : un seul contrôle par match et par boutique, sauf correction motivée (trace gardée : les lignes s'ajoutent)
@@ -585,7 +590,9 @@ function fb_donnees_() {
   D.mvts = mvts;
   D.site = ventes.filter(v => String(v.boutique_id || '').trim() === 'SITE' && !(fb_date_(v.date) && fb_date_(v.date) < FB.DEBUT_SAISON))
     .reduce((o, v) => ({ ca: o.ca + sb_num_(v.CA), q: o.q + sb_num_(v.quantite) }), { ca: 0, q: 0 });
-  D.addonsRemis = retraits.filter(r => /^(Remis|Partiel)$/.test(String(r.statut || '').trim())).reduce((s, r) => s + sb_num_(r.qte_remise), 0);
+  // 23/12 : articles payés avec le billet et remis, rangés au match du billet (hors écharpes offertes des demi-abonnés)
+  D.billets = retraits.filter(r => /^(Remis|Partiel)$/.test(String(r.statut || '').trim()) && !/^DEMI\|/.test(String(r.cle || '')))
+    .map(r => ({ d: fb_date_(r.date_evenement), q: sb_num_(r.qte_remise) }));
   // 23/12 : un jour déjà expliqué par Clément (CM_JOURS_VERIFIES, « aaaa-mm-jj|B1 ») ne bloque plus le comptage
   const ok = String(PropertiesService.getScriptProperties().getProperty('CM_JOURS_VERIFIES') || '').split(',').map(x => x.trim()).filter(String);
   Object.keys(D.nonSyncJours).forEach(k => {
