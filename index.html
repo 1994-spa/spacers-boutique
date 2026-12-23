@@ -1828,7 +1828,7 @@ setInterval(()=>envoyerRemisesBen(true),60000);
 // Si le panier est déjà sur l'écran CB ou Espèces quand on scanne / retire la carte : on recalcule le montant
 function majPaiementEnCours(){
   if(!pendV||pendV.mode==='Offert')return;
-  const avant=pendV.T?pendV.tot:null,T=totaux(pendV.items,billet);pendV.tot=T.net;pendV.T=T;
+  const avant=pendV.vu!==undefined?pendV.vu:(pendV.T?pendV.tot:null),T=totaux(pendV.items,billet);pendV.tot=T.net;pendV.T=T;delete pendV.vu;
   if(pendV.mode==='CB'){
     $('cbAmt').textContent=fmt(T.net);
     const chg=avant!==null&&Math.abs(avant-T.net)>0.004,nw=$('cbNew');
@@ -1949,6 +1949,7 @@ function enleverEcharpe(){   // une seule, le reste du panier et le billet reste
     const l=Object.values(pan);
     if(l.length){pendV.items=l.map(x=>({...x}));majPaiementEnCours();}else{pendV=null;ss('s-cai');}
   }
+  lacherBillet();
   rPan();rGrid();garderBrouillon();
 }
 async function offrir(motif){
@@ -2476,7 +2477,7 @@ function utiliserBillet(){
 }
 function relancerScan(){arreterCamera();ouvrirScanner();}
 function fermerScanner(){_scanN++;billetLu=null;arreterCamera();$('ov-scan').classList.remove('on');_modeRetrait=false;}
-function retirerBillet(){billet=null;rPan();rPayScan();majPaiementEnCours();}
+function retirerBillet(){billet=null;if(pendV)delete pendV.vu;rPan();rPayScan();majPaiementEnCours();}
 
 // ── RETRAITS WEB : articles payés en ligne avec le billet, remis au stand (CRM V3.5, 17_RETRAITS) ──
 // Maillots : la taille est demandée au client ; le stock de la taille remise sort à ce moment-là.
@@ -2587,7 +2588,8 @@ function ouvrirRetraits(){
   if(!(RET.retraits||[]).length)toast('Liste des retraits vide : Mise à jour → « Mettre à jour le catalogue » (wifi)',4500);
   _modeRetrait=true;ouvrirScanner();
 }
-function ouvrirRetraitDepuisScan(){const r=_retCour;if(billetLu&&billetLu.valide&&!_modeRetrait){utiliserBillet();}else fermerScanner();ouvrirRetrait(r,false);}
+function ouvrirRetraitDepuisScan(){const r=_retCour,vu=pendV&&pendV.T?pendV.tot:undefined;if(billetLu&&billetLu.valide&&!_modeRetrait){utiliserBillet();if(pendV&&vu!==undefined)pendV.vu=vu;}   // le bénévole n'a vu que l'ancien montant
+  else fermerScanner();ouvrirRetrait(r,false);}
 function ouvrirRetraitRecherche(){fermerScanner();_retCour=null;_retEtape='recherche';$('ov-ret').classList.add('on');rRetrait();setTimeout(()=>{const i=$('ret-nom');if(i)i.focus();},60);}
 function ouvrirRetrait(r,parNom){
   _retCour=r;_retParNom=!!parNom;_retEtape='fiche';_retSel={};
@@ -2595,7 +2597,9 @@ function ouvrirRetrait(r,parNom){
   if(navigator.vibrate)navigator.vibrate(retReste(r).length?60:[40,60,40]);
   $('ov-ret').classList.add('on');rRetrait();
 }
-function fermerRetrait(){$('ov-ret').classList.remove('on');_retCour=null;_retEtape='fiche';}
+function fermerRetrait(){$('ov-ret').classList.remove('on');_retCour=null;_retEtape='fiche';lacherBillet();}
+// Panier vide après un retrait : la carte ne reste pas reliée, sinon le client suivant aurait sa remise
+function lacherBillet(){if(!sess||!billet||Object.keys(pan).length)return false;billet=null;rPan();return true;}
 function retOptions(it){
   return (RET.tailles[retSlug(it.produit)]||[]).map(o=>{const p=prods.find(x=>refOf(x)===o.ref);return {ref:o.ref,taille:o.taille,stock:p?(Number(stockOf(p))||0):(Number(o.stock)||0)};});
 }
@@ -2689,7 +2693,7 @@ async function validerRetrait(){
   await dPut('config',RET);
   if(navigator.vibrate)navigator.vibrate(120);
   fermerRetrait();if(sess)rGrid();rRetSyn();
-  toast('✓ Remise enregistrée — rien à encaisser',3500);
+  toast('✓ Remis, rien à encaisser.'+(sess&&!Object.keys(pan).length?' Il achète aussi ? Rescanne sa carte.':''),4000);
   envoyerRemises(true);
   if(demiEch&&await demander('Une écharpe est encore au panier','Elle serait payée en plus de celle que tu viens de remettre.','C\'est la même : l\'enlever','Il en achète une autre',true))enleverEcharpe();
 }
