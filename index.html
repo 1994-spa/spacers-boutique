@@ -190,7 +190,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .ptile.rupt::before{display:none}
 .pt-in{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1;gap:2px}
 .pt-main{font-size:30px;font-weight:900;line-height:1.05;color:var(--text);letter-spacing:-.01em}
-.pt-main.long{font-size:18px;line-height:1.2;padding-right:42px}
+.pt-main.long{font-size:18px;line-height:1.12;padding-right:26px}.ptiles:not(.tl) .pt-in{padding:7px 10px 8px}.ptiles:not(.tl) .pt-foot{padding-top:3px}
 .pt-sub{font-size:16px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt-foot{display:flex;flex-direction:column;margin-top:auto;padding-top:8px;gap:1px}
 .pt-price{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--navy);white-space:nowrap}
@@ -199,7 +199,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pt-qty{position:absolute;top:14px;right:8px;background:var(--navy);color:#fff;font-weight:900;font-size:16px;min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;padding:0 8px}
 .pt-flag{position:absolute;top:14px;right:8px;font-size:16px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--err);color:#fff}
 
-.ptiles.tl .pt-flag.gp{display:none}
+.pt-flag.gp{display:none}
 .ptiles.tl .pt-sub{text-transform:none;letter-spacing:0}
 .ptiles.tl{grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:10px}.ptiles.tl .ptile{min-height:106px}.ptiles.tl .pt-in{padding:7px 9px 8px}.ptiles.tl .pt-foot{padding-top:4px}
 .pgroup-h{margin-bottom:7px}.rupts{margin-top:9px}
@@ -261,7 +261,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .cav.gr{color:var(--ok)}.cav.wt{color:var(--warn)}
 
 /* UNDO */
-#undo{position:fixed;bottom:84px;left:calc((100vw - var(--side))/2);transform:translateX(-50%);background:var(--err);color:#fff;font-weight:900;font-size:16px;padding:14px 24px;border-radius:30px;z-index:600;display:none;align-items:center;gap:12px;box-shadow:0 6px 24px rgba(192,38,45,.45);white-space:nowrap}
+#undo{flex-shrink:0;margin:0 14px 10px;justify-content:center;min-height:54px;background:var(--err);color:#fff;font-weight:900;font-size:16px;padding:8px 12px;border-radius:var(--rs);display:none;align-items:center;gap:12px;box-shadow:0 6px 24px rgba(192,38,45,.45);white-space:nowrap}
 #undo.on{display:flex}
 #undoT{font-size:16px;font-weight:900;background:rgba(0,0,0,.2);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 
@@ -312,8 +312,8 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .motif small{font-size:16px;font-weight:600;color:var(--muted)}
 .motif:active{background:var(--navy);color:#fff;transform:scale(.97)}
 /* ── Retour visuel après une vente (dans le panier vide) ── */
-.done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;text-align:center;padding:16px;animation:pop .35s cubic-bezier(.34,1.56,.64,1) both}
-.done .d-ico{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:36px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:100%;text-align:center;padding:6px 14px;animation:pop .35s cubic-bezier(.34,1.56,.64,1) both}
+.done>*{flex-shrink:0}.done .d-ico{width:44px;height:44px;border-radius:50%;background:var(--ok);color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .done .d-amt{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
 .done .d-mod{font-size:16px;color:var(--muted);font-weight:700}
 .done .d-chg{margin-top:6px;background:var(--ok-bg);border:2px solid var(--ok);border-radius:var(--r);padding:10px 18px}
@@ -464,7 +464,6 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
   .hbody{overflow-y:auto}
   .cbody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   .panzone{border-left:none;border-top:1.5px solid var(--border);max-height:48dvh}
-  #undo{left:50%}
   .obsl.on{grid-template-columns:1fr}.obico{height:120px;font-size:80px}
 }
 @media (max-width:1100px) and (orientation:landscape){:root{--side:330px}.ptiles{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.pt-main{font-size:23px}}
@@ -619,6 +618,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       <div class="phd"><span class="ptit">Vente en cours</span><span class="pbadge" id="pBdg">0</span></div>
       <div class="scanzone" id="scanZone"></div>
       <div class="pitems" id="pItems"></div>
+      <button id="undo" onclick="demanderAnnulation()"><span id="undoL">↩ Annuler la vente</span><span id="undoT">30</span></button>
       <div class="pft">
         <div id="pRem" style="display:none"></div>
         <div class="trow"><span class="tlbl"><span class="stepn">3</span> Encaisser</span><span class="tval" id="pTot">0,00 €</span></div>
@@ -644,7 +644,6 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
   </div>
 </div>
 
-<button id="undo" onclick="demanderAnnulation()"><span id="undoL">↩ Annuler la vente</span><span id="undoT">30</span></button>
 
 <!-- ══ ESPÈCES ══ -->
 <div id="s-esp" class="screen">
@@ -1269,7 +1268,7 @@ function obNext(){
   $('obCta').textContent=obSt===OB_TOTAL-1?'C\'est parti !':'Suivant →';
 }
 function obSkip(){ss('s-cai');if(sess&&sess._bri){sess._bri=0;$('ov-briefing').classList.add('on');}}
-function showHelp(){const rl=sess&&(sess.releves||[]).filter(x=>x.note).pop();$('helpNote').style.display=rl?'block':'none';if(rl)$('helpNote').innerHTML='<b>Mot de '+esc(rl.de||'la personne précédente')+' :</b> '+esc(rl.note);$('helpContact').textContent=CFG.contact_urgence||'le responsable de la boutique';$('helpTuto').style.display=$('s-cai').classList.contains('on')?'':'none';$('ov-help').classList.add('on')}
+function showHelp(){$('toast').classList.remove('show');const rl=sess&&(sess.releves||[]).filter(x=>x.note).pop();$('helpNote').style.display=rl?'block':'none';if(rl)$('helpNote').innerHTML='<b>Mot de '+esc(rl.de||'la personne précédente')+' :</b> '+esc(rl.note);$('helpContact').textContent=CFG.contact_urgence||'le responsable de la boutique';$('helpTuto').style.display=$('s-cai').classList.contains('on')?'':'none';$('ov-help').classList.add('on')}
 function closeHelp(){$('ov-help').classList.remove('on')}
 
 // ── CONFIG ────────────────────────────────────
@@ -1813,7 +1812,7 @@ function rPan(){
   const el=$('pItems');
   if(!items.length){
     const d=derniere;
-    el.innerHTML=d?'<div class="done"><div class="d-ico">✓</div><div class="d-amt">'+fmt(d.tot)+'</div><div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+'<div class="d-next">Client suivant : touche un article</div></div>'
+    el.innerHTML=d?'<div class="done"><div class="d-ico">✓</div><div class="d-amt">'+fmt(d.tot)+'</div><div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+(d.course?'':'<div class="d-next">Client suivant : touche un article</div>')+'</div>'
       :_repr?'<div class="done"><div class="d-amt">Vente annulée</div><div class="d-next">Le client prend autre chose, ou paie autrement ?</div><button class="btn btn-p btn-big w100" onclick="reprendreArticles()">Reprendre '+(_repr.items.reduce((s,x)=>s+x.qty,0)>1?'ces '+_repr.items.reduce((s,x)=>s+x.qty,0)+' articles':'cet article')+'</button></div>'
       :'<div class="empty"><span class="stepn">2</span><br>Touche un article<br>pour l\'ajouter</div>';
     return;}
@@ -2069,7 +2068,7 @@ function controleCloture(T,saisi_par){
   const esp=lireMontant('cloEspC');
   return {ts:new Date().toISOString(),saisi_par:saisi_par||'',fond:FOND_CAISSE,nb_tickets:T.nb,cb_tablette:T.cb,esp_tablette:T.esp,offerts_articles:T.offerts,
     tpe:lt.map((t,i)=>{const m=lireMontant('cloTpe'+i);return {tpe:t.tpe,lib:tpeLib(t.tpe),cb_tablette:t.cb,tickets:t.nb,tpe_saisi:m,ecart:ecartSigne(m,t.cb)};}),
-    esp_premier_comptage:_cloP?_cloP.esp:null,esp_comptees_tiroir:esp,ecart_esp:ecartSigne(esp,T.esp+FOND_CAISSE)};
+    esp_premier_comptage:_cloP?_cloP.esp:null,cb_premier_comptage:_cloP?_cloP.tpe:null,esp_comptees_tiroir:esp,ecart_esp:ecartSigne(esp,T.esp+FOND_CAISSE)};
 }
 // Rien n'est bloqué (le responsable peut compléter), mais un oubli ou un écart se voit avant de fermer
 async function verifierCloture(){
@@ -2095,6 +2094,7 @@ async function cloSess(){
     try{if(_cloT)s.controle=controleCloture(_cloT,s.benevole);}catch(e){console.error('Contrôle de clôture',e);}
     const v=(await dAll('ventes')).filter(x=>x.session_id===s.id);
     s.stock_cloture=prods.map(p=>({produit_id:p.id,produit_nom:p.nom,stock_restant:stockLocal(p,v)}));
+    if(_cloP)(_cloT.tpe||[]).forEach((t,i)=>{const a=_cloP.tpe[i],b=lireMontant('cloTpe'+i);if(b!==''&&a!==b)s.erreurs.push('CB '+(a===''?'saisie après affichage du montant : '+fmt(b):'ressaisie : '+fmt(a)+' puis '+fmt(b)));});
     await dPut('sessions',s);
   }
   if(navigator.vibrate)navigator.vibrate([100,50,100]);
