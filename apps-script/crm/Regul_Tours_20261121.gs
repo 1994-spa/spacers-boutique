@@ -362,7 +362,7 @@ function rg_dotation_(ecrire, out) {
     const shMv = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SB.ONGLET_MOUVEMENTS);
     if (shMv && shMv.getLastRow() > 1) {
       const mv = shMv.getDataRange().getValues(); const h = mv[0].map(String);
-      const ir = h.indexOf('ref_boutique');
+      const ir = h.indexOf('ref_boutique'), iq = h.indexOf('quantite'), it = h.indexOf('type'), ip = h.indexOf('point'), id0 = h.indexOf('date');
       mv.slice(1).filter(r => String(r[ir]) === D.ref).slice(-4).forEach(r => out.push('   historique ' + D.ref + ' : ' + r.map(c => c instanceof Date ? Utilities.formatDate(c, 'Europe/Paris', 'dd/MM HH:mm') : c).filter(c => c !== '').join(' | ')));
     }
     out.push((ecrire ? '✓ ' : '→ ') + 'ajustement d\'inventaire ' + pt + ' ' + x[pt] + '→' + (x[pt] + D.quantite) + ' (pièce déjà sortie sans cause : cadeau de ' + D.beneficiaire + ')');

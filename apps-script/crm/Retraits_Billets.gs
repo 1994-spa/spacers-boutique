@@ -17,6 +17,13 @@
  *      Idempotent (id de remise unique, journal 17b_REMISES).
  *   4. doPost { action: 'retrait_billet', code } (08/12/2026) : billet scanné absent de la liste
  *      de la tablette → recherche en direct dans Tickie et ajout à 17_RETRAITS.
+ *   5. Demi-abonnement (16/12/2026, décision de Clément) : chaque billet VALID de l'événement
+ *      demi-abonnement (types RETRAITS_CFG.DEMI.TYPES) donne droit à UNE écharpe offerte, remise au
+ *      stand GP sur simple scan du QR code (pas d'add-on Tickie). Ligne 17_RETRAITS cle 'DEMI|' + ticket._id,
+ *      réf. ECH-TU, mouvement RETRAIT_ADDON « Demi-abonnement », 0 € dans 01_VENTES (Tickie_Ventes.gs).
+ *      Second scan refusé (« refusé : déjà remis » dans 17b_REMISES, pas de décompte).
+ *      Les mêmes billets alimentent 16_ABONNES (source « tickie-demi ») : −10 % abonné, hors connexion.
+ *      Lecture seule : aucun appel de check-in, le scan boutique ne valide jamais une entrée.
  *
  *  Stock (règle unique depuis le 21/10/2026, voir Tickie_Ventes.gs) :
  *   TOUS les articles sortent du stock À LA REMISE, de la boutique qui remet
@@ -44,6 +51,18 @@ const RETRAITS_CFG = {
   PRODUIT_BOUTIQUE: /maillot|[ée]charpe/i,
   STATUT_BILLET_KO: /invalid|cancel|refund|annul/i,
   PAGE:             50,
+  // 16/12/2026 (Clément, 16h11) : écharpe offerte aux demi-abonnés, remise au stand GP sur simple scan
+  // du QR code du billet de demi-abonnement (pas d'add-on Tickie). Une ligne par billet : cle 'DEMI|' + ticket._id.
+  // Lecture seule dans Tickie : le scan boutique ne valide jamais l'entrée (aucun check-in).
+  DEMI: {
+    EVENT:   '69fc9d2b69a5578199f9d5e9',
+    TYPES:   ['6b2115f7fc358f0be4b24282', '6ae07ee89992327932a1a02b'],
+    PRODUIT: 'Écharpe offerte – demi-abonnement',
+    REF:     'ECH-TU',
+    MOTIF:   'Offert · demi-abonnement',
+    PREFIXE: 'DEMI|',
+    STATUT:  'VALID'
+  },
 };
 
 const RETRAITS_ENTETES = [
@@ -152,6 +171,18 @@ function preparerRetraitsBillets(opts) {
     const attendues = {};
     txs.forEach(t => retraitsLignesTransaction_(t, codesDe(t), evenements[t.eventId], attendues));
 
+    // 16/12/2026 : demi-abonnés → une écharpe offerte par billet VALID (mêmes lignes attendues, même fusion)
+    const demi = retraitsLireBilletsDemi_();
+    if (demi.ok) {
+      const evDemi = evenements[RETRAITS_CFG.DEMI.EVENT];
+      demi.billets.forEach(b => retraitsLigneDemi_(b, evDemi, attendues));
+      if (typeof majAbonnesDemi_ === 'function') {
+        try { majAbonnesDemi_(demi.billets); } catch (e) { logDiag('Retraits', 'WARN', 'Demi-abonnés → 16_ABONNES : ' + e.message); }
+      }
+    } else {
+      logDiag('Retraits', 'WARN', 'Demi-abonnés non lus dans Tickie (' + demi.erreur + ') : lignes DEMI| existantes conservées telles quelles.');
+    }
+
     // Fusion avec l'existant : on ne touche jamais aux colonnes de remise
     const sh = retraitsFeuille_();
     const n = sh.getLastRow() - 1;
@@ -164,6 +195,7 @@ function preparerRetraitsBillets(opts) {
     data.forEach(r => {
       const cle = String(r[I.cle]);
       const a = attendues[cle];
+      if (!a && !demi.ok && retraitsEstCleDemi_(cle)) return;   // lecture Tickie ratée : ne rien annuler à tort
       if (a) {
         ['evenement', 'date_evenement', 'prenom', 'nom', 'email', 'produit', 'variant_id', 'quantite', 'taille_requise', 'codes_billets']
           .forEach(k => { r[I[k]] = a[k]; });
@@ -197,7 +229,7 @@ function preparerRetraitsBillets(opts) {
     const sansCode = data.filter(r => r[I.statut] !== RETRAITS_STATUT.ANNULE && !String(r[I.codes_billets]).trim()).length;
     try { retraitsRapprocherJournal_(); } catch (e) { logDiag('Retraits', 'WARN', 'rapprochement journal : ' + e.message); }
 
-    const msg = `${txs.length} commande(s) avec produits · ${nbNouvelles} nouvelle(s) ligne(s)`
+    const msg = `${txs.length} commande(s) avec produits · ${demi.ok ? demi.billets.length + ' demi-abonné(s) · ' : ''}${nbNouvelles} nouvelle(s) ligne(s)`
       + (nbAnnulees ? ` · ${nbAnnulees} annulée(s)` : '')
       + (sansCode ? ` · ⚠ ${sansCode} ligne(s) sans code-barres (recherche par nom à la tablette)` : '') + '.';
     PropertiesService.getScriptProperties().setProperty(RETRAITS_AUTO.PROP_DERNIER, String(Date.now()));
@@ -228,6 +260,110 @@ function retraitsLignesTransaction_(t, codes, ev, attendues) {
     a.quantite += Number(p.amount) || 1;
   });
   return attendues;
+}
+
+// ------------------------------------------------------------
+//  1 bis. Demi-abonnement : écharpe offerte sur scan du billet (16/12/2026)
+// ------------------------------------------------------------
+
+function retraitsEstCleDemi_(cle) {
+  return String(cle || '').indexOf(RETRAITS_CFG.DEMI.PREFIXE) === 0;
+}
+
+/** Billet de demi-abonnement ouvrant droit à l'écharpe : bon type (ticketTypeId) et statut VALID. */
+function retraitsEstBilletDemi_(b) {
+  const D = RETRAITS_CFG.DEMI;
+  if (!b || !b._id || !String(b.barcode || '').trim()) return false;
+  if (b.eventId && String(b.eventId) !== D.EVENT) return false;
+  if (D.TYPES.indexOf(String(b.ticketTypeId || '')) < 0) return false;
+  return String(b.status || '').toUpperCase() === D.STATUT;
+}
+
+/**
+ * Billets de l'événement demi-abonnement (lecture seule). Filtre API : `event` (celui déjà utilisé en
+ * production par Pilotage_Boutique.gs), contrôlé ici billet par billet sur eventId.
+ * { ok, billets:[ticket VALID du bon type], erreur }. ok = false si Tickie ne répond pas ou si le filtre
+ * n'a pas été appliqué (billets d'autres événements reçus) : l'appelant ne doit alors rien annuler.
+ */
+function retraitsLireBilletsDemi_() {
+  const D = RETRAITS_CFG.DEMI;
+  const billets = [], vus = {};
+  let horsEvenement = 0, lus = 0;
+  try {
+    retraitsPaginer_('/tickets', { event: D.EVENT }, b => {
+      lus++;
+      if (b.eventId && String(b.eventId) !== D.EVENT) { horsEvenement++; return; }
+      if (!retraitsEstBilletDemi_(b) || vus[b._id]) return;
+      vus[b._id] = true;
+      billets.push(b);
+    });
+  } catch (e) {
+    return { ok: false, billets: [], erreur: e.message };
+  }
+  if (horsEvenement > 0 && !billets.length) {
+    return { ok: false, billets: [], erreur: lus + ' billet(s) reçus mais aucun de l\'événement demi-abonnement : filtre « event » non appliqué par Tickie' };
+  }
+  if (horsEvenement > 0) logDiag('Retraits', 'WARN', 'Demi-abonnés : ' + horsEvenement + ' billet(s) d\'un autre événement écartés.');
+  return { ok: true, billets, erreur: '' };
+}
+
+/** Ligne attendue 17_RETRAITS pour un billet de demi-abonnement (1 écharpe, sans taille). */
+function retraitsLigneDemi_(b, ev, attendues) {
+  const D = RETRAITS_CFG.DEMI;
+  ev = ev || { nom: '', date: '' };
+  const nomComplet = String(b.name || '').trim().split(/\s+/).filter(String);
+  const cle = D.PREFIXE + b._id;
+  attendues[cle] = {
+    cle, transaction_id: String(b._id), evenement: ev.nom || 'Demi-abonnement', date_evenement: ev.date || '',
+    date_achat: b.createdAt ? new Date(b.createdAt) : '',
+    prenom: String(b.firstname || b.prename || nomComplet[0] || '').trim(),
+    nom: String(b.lastname || nomComplet.slice(1).join(' ') || '').trim(),
+    email: String(b.email || '').trim().toLowerCase(),
+    produit: D.PRODUIT, variant_id: '', quantite: 1, taille_requise: 'N',
+    codes_billets: String(b.barcode).trim()
+  };
+  return attendues;
+}
+
+/** Scan en direct d'un billet de demi-abonnement absent de la liste de la tablette (aucun check-in). */
+function retraitsDemiEnDirect_(billet, code, boutique) {
+  const id = String(billet._id);
+  const deja = retraitsEntreeTablette_(id, boutique, code);
+  if (deja) return deja;
+
+  let ev = { nom: '', date: '' };
+  try { const e = vivenuGet_('/events/' + encodeURIComponent(RETRAITS_CFG.DEMI.EVENT), {}); ev = { nom: e.name || '', date: e.start ? new Date(e.start) : '' }; }
+  catch (e) { /* nom facultatif : la prochaine relecture complète le complétera */ }
+  const a = retraitsLigneDemi_(billet, ev, {})[RETRAITS_CFG.DEMI.PREFIXE + id];
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { trouve: false, raison: 'CRM occupé, rescannez dans un instant' };
+  try {
+    const sh = retraitsFeuille_(), I = retraitsIdx_(RETRAITS_ENTETES);
+    const n = sh.getLastRow() - 1;
+    const cles = n > 0 ? sh.getRange(2, I.cle + 1, n, 1).getValues().map(x => String(x[0])) : [];
+    const k = cles.indexOf(a.cle);
+    if (k < 0) {
+      const r = RETRAITS_ENTETES.map(h => (h in a ? a[h] : ''));
+      r[I.qte_remise] = 0; r[I.statut] = RETRAITS_STATUT.A_REMETTRE; r[I.maj] = new Date();
+      const debut = sh.getLastRow() + 1;
+      sh.getRange(debut, I.codes_billets + 1, 1, 1).setNumberFormat('@');
+      sh.getRange(debut, 1, 1, RETRAITS_ENTETES.length).setValues([r]);
+      SpreadsheetApp.flush();
+      logDiag('Retraits', 'INFO', 'Scan en direct : écharpe demi-abonnement ajoutée pour le billet ' + id + '.');
+    } else {
+      // Ligne passée « Annulé » alors que le billet est de nouveau VALID dans Tickie : on la réactive
+      const r = sh.getRange(k + 2, 1, 1, RETRAITS_ENTETES.length).getValues()[0];
+      if (r[I.statut] === RETRAITS_STATUT.ANNULE && !(Number(r[I.qte_remise]) > 0)) {
+        r[I.statut] = RETRAITS_STATUT.A_REMETTRE; r[I.maj] = new Date();
+        sh.getRange(k + 2, 1, 1, RETRAITS_ENTETES.length).setValues([r]);
+        SpreadsheetApp.flush();
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return retraitsEntreeTablette_(id, boutique, code) || { trouve: false, raison: 'article ajouté mais illisible, rechargez les retraits' };
 }
 
 // ------------------------------------------------------------
@@ -266,6 +402,20 @@ function getRetraitsPourTablette_(boutique) {
       remis_le: r[I.remis_le] instanceof Date ? r[I.remis_le].toISOString() : String(r[I.remis_le] || ''),
       remis_par: String(r[I.remis_par] || '')
     });
+  });
+
+  // 16/12/2026 : la tablette indexe une seule fiche par empreinte. Si le billet d'un demi-abonné sert aussi
+  // à une commande avec add-ons, l'écharpe offerte rejoint la fiche de cette commande (la remise se fait par cle).
+  const parEmpreinte = {};
+  Object.keys(parTx).forEach(id => {
+    if (parTx[id].items.every(it => retraitsEstCleDemi_(it.cle))) return;
+    parTx[id].h.forEach(h => { parEmpreinte[h] = parTx[id]; });
+  });
+  Object.keys(parTx).forEach(id => {
+    const e = parTx[id];
+    if (!e.items.every(it => retraitsEstCleDemi_(it.cle))) return;
+    const cible = e.h.map(h => parEmpreinte[h]).filter(Boolean)[0];
+    if (cible) { cible.items = cible.items.concat(e.items); delete parTx[id]; }
   });
 
   const tailles = {};
@@ -320,7 +470,7 @@ function retraitsTaillesDisponibles_(produit, boutique) {
  */
 function enregistrerRemisesRetraits_(payload) {
   const remises = Array.isArray(payload.remises) ? payload.remises : [];
-  const res = { enregistrees: 0, doublons: 0, inconnues: 0, stock_negatif: [] };
+  const res = { enregistrees: 0, doublons: 0, inconnues: 0, refusees: 0, stock_negatif: [] };
   if (!remises.length) return res;
 
   const shR = retraitsFeuille_();
@@ -352,7 +502,8 @@ function enregistrerRemisesRetraits_(payload) {
     if (idsVus.has(id)) { res.doublons++; return; }
     idsVus.add(id);
 
-    const q = Math.max(1, Number(rm.quantite) || 1);
+    const estDemi = retraitsEstCleDemi_(rm.cle);
+    const q = estDemi ? 1 : Math.max(1, Number(rm.quantite) || 1);   // demi-abonnement : 1 écharpe par billet
     const stand = String(rm.stand || 'B1').trim() === 'B2' ? 'B2' : 'B1';
     // 25/11/2026 : registre du 20/11 — aucun retrait en VIP. La remise est gardée telle quelle (l'article est sorti
     // physiquement du stand VIP : la refuser ferait boucler la tablette et fausserait le stock), mais elle est signalée.
@@ -365,6 +516,47 @@ function enregistrerRemisesRetraits_(payload) {
       res.inconnues++;
       etatStock = 'ligne 17_RETRAITS introuvable';
       logDiag('Retraits', 'WARN', `Remise ${id} : clé « ${rm.cle} » absente de ${RETRAITS_CFG.FEUILLE}.`);
+    } else if (estDemi) {
+      // 16/12/2026 : écharpe offerte aux demi-abonnés — une seule par billet, réf. ECH-TU, sortie du stock du stand
+      const D = RETRAITS_CFG.DEMI;
+      const r = data[k];
+      rm.ref = D.REF;
+      if (Number(r[I.qte_remise]) >= 1) {
+        res.refusees++;
+        etatStock = 'refusé : déjà remis';
+        logDiag('Retraits', 'WARN', `Remise ${id} refusée : écharpe demi-abonnement déjà remise (billet ${r[I.transaction_id]}, le ${r[I.remis_le]} par ${r[I.remis_par] || '?'}).`);
+      } else {
+        r[I.qte_remise] = 1;
+        r[I.refs_remises] = D.REF;
+        r[I.remis_le] = quand;
+        r[I.remis_par] = String(rm.benevole || '').trim();
+        r[I.stand] = stand;
+        r[I.statut] = retraitsStatut_(r[I.quantite], r[I.qte_remise], r[I.statut]);
+        r[I.maj] = maintenant;
+        modifie = true;
+        const i = ligneProduit[D.REF];
+        if (i === undefined) {
+          etatStock = 'réf « ' + D.REF + ' » introuvable : stock à corriger à la main';
+          logDiag('Retraits', 'WARN', `Remise ${id} : ${etatStock}.`);
+        } else {
+          const col = stand === 'B2' ? COL_PROD.STOCK_B2 : COL_PROD.STOCK_B1;
+          const apres = (Number(prod[i][col]) || 0) - 1;
+          prod[i][col] = apres;
+          shP.getRange(i + 1, col + 1).setValue(apres);
+          if (apres < 0) res.stock_negatif.push(D.REF);
+          if (typeof sb_mouvement_ === 'function') {
+            try {
+              const cout = Number(prod[i][COL_PROD.COUT]) || 0;
+              sb_mouvement_({ type: 'RETRAIT_ADDON', ref_boutique: D.REF, produit: String(prod[i][COL_PROD.NOM]), point: stand,
+                quantite: -1, cout_unitaire: cout, valeur: -cout, type_dotation: 'Demi-abonnement',
+                match: String(rm.match || r[I.evenement] || ''), reference: String(r[I.transaction_id]),
+                commentaire: D.MOTIF + ' (0 €)' });
+            } catch (eMvt) { /* le journal ne doit jamais bloquer la remise */ }
+          }
+          etatStock = 'décompté ' + stand + ' · ' + D.MOTIF;
+          r[I.stock_traite] = 'O';
+        }
+      }
     } else {
       const r = data[k];
       r[I.qte_remise] = (Number(r[I.qte_remise]) || 0) + q;
@@ -621,6 +813,8 @@ function retraitBilletEnDirect_(code, boutique) {
   const billet = rows.filter(x => String(x.barcode || '').trim().toLowerCase() === code.toLowerCase())[0];
   if (!billet) return { trouve: false, raison: 'billet introuvable dans Tickie' };
   if (RETRAITS_CFG.STATUT_BILLET_KO.test(String(billet.status || ''))) return { trouve: false, raison: 'billet non valide' };
+  // 16/12/2026 : billet de demi-abonnement → écharpe offerte (lecture seule, aucun check-in)
+  if (retraitsEstBilletDemi_(billet)) return retraitsDemiEnDirect_(billet, code, boutique);
   const txId = String(billet.transactionId || '');
   if (!txId) return sansArticle('billet sans commande');
 
@@ -675,9 +869,12 @@ function retraitBilletEnDirect_(code, boutique) {
   return retraitsEntreeTablette_(txId, boutique) || { trouve: false, raison: 'article ajouté mais illisible, rechargez les retraits' };
 }
 
-function retraitsEntreeTablette_(txId, boutique) {
+function retraitsEntreeTablette_(txId, boutique, code) {
   const d = getRetraitsPourTablette_(boutique);
-  const r = (d.retraits || []).filter(x => x.id === txId)[0];
+  const h = code ? empreinteCode_(code) : '';
+  // 16/12/2026 : une écharpe demi-abonnement peut avoir rejoint la fiche d'une commande (même billet)
+  const r = (d.retraits || []).filter(x => x.id === txId)[0] ||
+            (h ? (d.retraits || []).filter(x => (x.h || []).indexOf(h) >= 0 && (x.items || []).some(it => it.cle === RETRAITS_CFG.DEMI.PREFIXE + txId))[0] : null);
   if (!r) return null;
   const tailles = {};
   (r.items || []).forEach(it => { const k = slugify(it.produit); if (it.taille && d.tailles[k]) tailles[k] = d.tailles[k]; });

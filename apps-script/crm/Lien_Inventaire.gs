@@ -214,7 +214,8 @@ function ecrireVentes_(crm, inv, maj) {
   }
 
   const vus = {};
-  const lignes = t.rows.filter(r => r[c.produit]).map(r => {
+  const debutSaison = new Date(2026, 6, 1);           // 26/11 : ventes de test d'avant la saison (« MLJJL », 06/05) exclues
+  const lignes = t.rows.filter(r => r[c.produit] && !(dateObj_(r[c.date]) instanceof Date && dateObj_(r[c.date]) < debutSaison)).map(r => {
     const d = dateObj_(r[c.date]);
     let cle = [v_(r, c.idv) || v_(r, c.cmd), v_(r, c.produit), num_(r[c.qte]),
                d instanceof Date ? d.getTime() : String(d)].join('|');
@@ -471,3 +472,110 @@ function journal_(crm, statut, detail) {
   if (!sh) return;
   sh.appendRow(['Lien inventaire Élise', statut, String(detail).slice(0, 500), new Date()]);
 }
+
+/* ============================================================================
+ *  26/11/2026 (Clément) : tout l'Inventaire 2026 2027 est reporté dans le
+ *  fichier unique « Boutique Spacer's — stock et ventes 2026-2027 ».
+ *   - reporterInventaireDansFichierBoutique() : copie UNE FOIS chaque onglet de
+ *     l'Inventaire dans le fichier unique, en valeurs (plus de formule qui pointe
+ *     vers l'ancien classeur), placé après 5_APRES_MATCH, protégé en
+ *     avertissement. Les onglets masqués de l'Inventaire restent masqués.
+ *   - majOngletsLiveFichierBoutique() : toutes les 15 min, remet à jour dans le
+ *     fichier unique « 🔄 VENTES LIVE » (cases « Pointé » et remarques d'Élise
+ *     conservées), « 🔄 MOUVEMENTS LIVE » et « 🔄 VENTES PAR ARTICLE ».
+ *     « 🔄 STOCK LIVE » n'est PAS remis à jour : le stock se compte dans
+ *     2_BOUTIQUE ; sa copie est une archive du 25/11.
+ * ========================================================================== */
+const LI_FB_ID = '15PUVj-5zxHRG4q1c-FILSBMXYPerGsT_fo1kkTroTN0';
+const LI_REPORT = [
+  // [onglet de l'Inventaire, nom dans le fichier unique, live ?]
+  ['🔄 VENTES LIVE', '🔄 VENTES LIVE', true],
+  ['🔄 MOUVEMENTS LIVE', '🔄 MOUVEMENTS LIVE', true],
+  ['🔄 VENTES PAR ARTICLE', '🔄 VENTES PAR ARTICLE', true],
+  ['COMMANDÉ (Factures)', '📁 COMMANDÉ (Factures)', false],
+  ['Commandés VS stock 4/11', '📁 Commandés VS stock 04-11', false],
+  ['Journal ventes', '📁 Journal ventes (Élise)', false],
+  ['Top ventes', '📁 Top ventes (Élise)', false],
+  ['En boutique', '📁 En boutique (archive 25-11)', false],
+  ['🔄 STOCK LIVE', '📁 STOCK LIVE (archive 25-11)', false],
+  ['🏁 APRÈS MATCH', '📁 APRÈS MATCH (ancien)', false]
+];
+
+function reporterInventaireDansFichierBoutique() {
+  const src = SpreadsheetApp.openById(LI.INV_ID);
+  const dst = SpreadsheetApp.openById(LI_FB_ID);
+  const fait = [], manque = [];
+  LI_REPORT.forEach(([nomSrc, nomDst, live]) => {
+    const sh = src.getSheetByName(nomSrc);
+    if (!sh) { manque.push(nomSrc); return; }
+    const existe = dst.getSheetByName(nomDst);
+    if (existe && live) { fait.push(nomDst + ' (déjà là, conservé)'); return; }
+    if (existe) dst.deleteSheet(existe);
+    const copie = sh.copyTo(dst).setName(nomDst);
+    const plage = sh.getDataRange();
+    const vals = plage.getValues();
+    if (vals.length && vals[0].length) {
+      try { copie.getRange(1, 1, vals.length, vals[0].length).setValues(vals); }
+      catch (e) {
+        copie.getRange(1, 1, vals.length, vals[0].length).clearDataValidations().setValues(vals);
+      }
+    }
+    copie.setTabColor(live ? '#1f5fbf' : '#9e9e9e');
+    if (!live) {
+      try {
+        copie.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove());
+        copie.protect().setDescription('Archive de l\'Inventaire 2026 2027 (reportée le 26/11) — ne pas modifier').setWarningOnly(true);
+      } catch (e) {}
+    }
+    if (sh.isSheetHidden()) copie.hideSheet();
+    dst.setActiveSheet(copie); dst.moveActiveSheet(dst.getNumSheets());
+    fait.push(nomDst + ' (' + vals.length + ' lignes' + (sh.isSheetHidden() ? ', masqué' : '') + ')');
+  });
+  const autres = src.getSheets().map(s => s.getName()).filter(n => !LI_REPORT.some(x => x[0] === n));
+  Logger.log('Reportés : ' + fait.join(' · '));
+  if (manque.length) Logger.log('Introuvables dans l\'Inventaire : ' + manque.join(', '));
+  if (autres.length) Logger.log('Onglets de l\'Inventaire non prévus : ' + autres.join(', '));
+  return fait;
+}
+
+function majOngletsLiveFichierBoutique() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    const crm = SpreadsheetApp.openById(LI.CRM_ID);
+    const dst = SpreadsheetApp.openById(LI_FB_ID);
+    const maj = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
+    ecrireVentes_(crm, dst, maj);
+    const shv = dst.getSheetByName(LI.TAB_VENTES);   // la copie du 26/11 avait la colonne Qté au format €
+    if (shv && shv.getLastRow() > 4) shv.getRange(5, 5, shv.getLastRow() - 4, 1).setNumberFormat('0');
+    ecrireMouvements_(crm, dst, maj);
+    ecrireResume_(crm, dst, maj);
+  } finally { lock.releaseLock(); }
+}
+
+/** À lancer une fois : report de l'Inventaire, première MAJ live, déclencheur 15 min. */
+function installerReportInventaire() {
+  reporterInventaireDansFichierBoutique();
+  majOngletsLiveFichierBoutique();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'majOngletsLiveFichierBoutique').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('majOngletsLiveFichierBoutique').timeBased().everyMinutes(LI.FREQ_MIN).create();
+  Logger.log('Déclencheurs : ' + ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction()).join(', '));
+}
+
+
+/** 26/11 (Clément) : les onglets masqués reportés (matériel, anciens onglets techniques) sont supprimés
+ *  du fichier unique. Ils restent dans l'Inventaire 2026 2027 d'origine. */
+const LI_A_SUPPRIMER = ['📁 Matériel · Gilets bénévoles', '📁 Matériel · ramasseurs', '📁 Matériel · chasubles',
+  '📁 Matériel · gobelet', '📁 Matériel · Panneautique', "📁 Ancien MODE D'EMPLOI", '📁 Ancien PRÉPARATION STOCK',
+  '📁 Ancien MAJ auto (CRM)', '📁 En boutique (fusion GP+VIP)', '📁 En boutique (avant fusion)'];
+function aaSupprimerOngletsMasquesReportes() {
+  const dst = SpreadsheetApp.openById(LI_FB_ID);
+  const faits = [];
+  LI_A_SUPPRIMER.forEach(n => { const sh = dst.getSheetByName(n); if (sh) { dst.deleteSheet(sh); faits.push(n); } });
+  Logger.log('Supprimés (' + faits.length + ') : ' + faits.join(' · '));
+  Logger.log('Onglets restants : ' + dst.getSheets().map(s => s.getName() + (s.isSheetHidden() ? ' (masqué)' : '')).join(' | '));
+}
+
+
+
+

@@ -13,6 +13,9 @@
  *  Plus aucun import CSV à faire (Tickie_Addons.gs ne touche plus au stock).
  *
  *  Prix : celui réellement payé sur Tickie (lu dans la transaction), sinon prix_vente du CRM.
+ *  Exception (16/12/2026) : écharpe offerte aux demi-abonnés (clés « DEMI| » de 17_RETRAITS) →
+ *  une ligne à 0 €, CA 0, mode « Offert · demi-abonnement », écrite quand l'écharpe est remise
+ *  (commande TK-DEMI|<id billet>, idempotent). Jamais le prix du CRM.
  *  Comptabilité : rien n'est envoyé à Pennylane. Ces ventes y sont déjà via la reddition
  *  des comptes Tickie (TVA collectée par Tickie) ; 01_VENTES sert au suivi boutique.
  *  ⚠ Ne pas réimporter dans 01_VENTES les écritures Pennylane de la reddition
@@ -99,9 +102,45 @@ function synchroVentesTickie() {
       return tot ? Math.round(tot / q * 100) / 100 : null;
     };
 
+    // 16/12/2026 : écharpes offertes aux demi-abonnés (clés DEMI|) — 0 €, jamais le prix du CRM.
+    // La ligne n'est écrite qu'une fois l'écharpe remise : un droit non retiré n'est pas une sortie.
+    const D = typeof RETRAITS_CFG !== 'undefined' ? RETRAITS_CFG.DEMI : null;
+    let matchRemise = null;
+    const matchDeRemise = cle => {
+      if (!matchRemise) {
+        matchRemise = {};
+        const shJ = SpreadsheetApp.getActive().getSheetByName(RETRAITS_CFG.FEUILLE_REMISES);
+        if (shJ && shJ.getLastRow() > 1) {
+          const J = retraitsIdx_(RETRAITS_ENTETES_REMISES);
+          shJ.getRange(2, 1, shJ.getLastRow() - 1, RETRAITS_ENTETES_REMISES.length).getValues().forEach(j => {
+            if (/^refus/i.test(String(j[J.stock] || ''))) return;
+            if (String(j[J.match] || '').trim()) matchRemise[String(j[J.cle])] = String(j[J.match]).trim();
+          });
+        }
+      }
+      return matchRemise[cle] || '';
+    };
+
     R.forEach(r => {
       const cle = String(r[I.cle] || '').trim();
       if (!cle) return;
+      if (D && cle.indexOf(D.PREFIXE) === 0) {
+        if (!(Number(r[I.qte_remise]) > 0)) return;
+        const kD = TV.PREFIXE + cle;
+        if (deja.has(kD)) return;
+        const xD = IX.P.rows.find(p => p.ref === D.REF) || null;
+        const dD = r[I.remis_le] instanceof Date ? r[I.remis_le] : new Date();
+        const l = new Array(Math.max(shV.getLastColumn(), COL_VENTE.MODE_PAIEMENT + 1)).fill('');
+        l[COL_VENTE.DATE] = dD; l[COL_VENTE.SOURCE] = TV.SOURCE; l[COL_VENTE.COMMANDE] = kD;
+        l[COL_VENTE.EMAIL] = String(r[I.email] || ''); l[COL_VENTE.PRODUIT] = xD ? xD.produit : D.PRODUIT;
+        l[COL_VENTE.CATEGORIE] = xD ? String(xD.categorie || '') : ''; l[COL_VENTE.QUANTITE] = 1;
+        l[COL_VENTE.PRIX_UNITAIRE] = 0; l[COL_VENTE.CA] = 0;
+        l[COL_VENTE.MATCH_ASSOCIE] = matchDeRemise(cle) || String(r[I.evenement] || '');
+        l[COL_VENTE.BOUTIQUE_ID] = TV.BOUTIQUE; l[COL_VENTE.SAISON] = saisonDepuisDate_(dD);
+        l[COL_VENTE.MODE_PAIEMENT] = D.MOTIF;
+        lignes.push(l); deja.add(kD);
+        return;
+      }
       const q = Number(r[I.quantite]) || 0;
       if (!(q > 0)) return;
       const k = TV.PREFIXE + cle, kAnnul = k + '-ANNUL';
@@ -150,6 +189,8 @@ function tv_reserves_() {
   const res = {};
   sh.getRange(2, 1, sh.getLastRow() - 1, RETRAITS_ENTETES.length).getValues().forEach(r => {
     if (r[I.statut] === RETRAITS_STATUT.ANNULE) return;
+    // 16/12/2026 : l'écharpe offerte aux demi-abonnés est un droit, pas un achat : elle ne bloque pas le stock en vente
+    if (typeof retraitsEstCleDemi_ === 'function' && retraitsEstCleDemi_(r[I.cle])) return;
     const reste = (Number(r[I.quantite]) || 0) - (Number(r[I.qte_remise]) || 0);
     if (!(reste > 0)) return;
     if (importes[String(r[I.transaction_id]) + '|' + retraitsCle_(r[I.produit])]) return;

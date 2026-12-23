@@ -113,6 +113,9 @@ function si_surModification(e) {
   } else if (nom === SI.APRES && a1 === 'H4' && coche) {
     sh.getRange('A6').setValue('⏳ Contrôle reçu : enregistrement dans 1 à 2 minutes.');
     si_programmer_();
+  } else if (nom === VV.TAB && a1 === 'H4' && coche) {            // ← AJOUT : ventes VIP (Ventes_VIP.gs)
+    sh.getRange('A5').setValue('⏳ Envoi reçu : enregistrement dans 1 à 2 minutes.');
+    si_programmer_();
   }
 }
 
@@ -162,6 +165,14 @@ function si_traiterDemandes_(inv) {
     shA.getRange('H4').setValue(false);
     si_construireApres_(inv, String(shA.getRange('B4').getValue()).trim());
     shA.getRange('A6').setValue(msg);
+  }
+  // ← AJOUT : ventes VIP / hors tablette (Ventes_VIP.gs)
+  const shV = inv.getSheetByName(VV.TAB);
+  if (shV && shV.getRange('H4').getValue() === true) {
+    let msg;
+    try { msg = vv_traiter_(inv); } catch (err) { msg = '❌ ' + err.message; }
+    shV.getRange('H4').setValue(false);
+    shV.getRange('A5').setValue(msg);
   }
 }
 

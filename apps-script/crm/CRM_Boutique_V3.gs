@@ -15,6 +15,9 @@
  *                    (Retraits_Billets.gs) + menu « 🎁 Retraits add-ons » dans le classeur
  * V3.8 (25/11/2026) : remise bénévole au stand sur scan de l'accréditation (Benevoles_Remise.gs)
  *                    doGet ?action=get_benevoles · doPost { action:'remises_benevoles', remises:[…] }
+ * V3.9 (16/12/2026) : demi-abonnés lus dans Tickie → 16_ABONNES (source « tickie-demi », −10 % abonné, hors connexion)
+ *                    + écharpe offerte au scan du billet (Retraits_Billets.gs, clés DEMI|). Menu « 🧣 Mettre à jour
+ *                    les demi-abonnés ». Aucune colonne ajoutée ni déplacée (01_VENTES, 03_PRODUITS, 16_ABONNES).
  * V3.4 (05/10/2026) : remise abonnés −10 %
  *   - Onglet 16_ABONNES (cartes valides) alimenté par l'export billets Tickie (16b_IMPORT_ABONNES)
  *     + billets partenaires lus dans Tickie (CROUS : menu « 🤝 Importer les billets partenaires »,
@@ -1144,6 +1147,52 @@ function importerAbonnesTickie() {
   return msg;
 }
 
+// ── Demi-abonnés (16/12/2026) : billets VALID de l'événement demi-abonnement (Retraits_Billets.gs, RETRAITS_CFG.DEMI) ──
+// Source « tickie-demi » : reconstruites à chaque lecture Tickie (preparerRetraitsBillets, toutes les heures les
+// jours de match), conservées par importerAbonnesTickie (qui ne remplace que la source « tickie ») et par
+// importerBilletsPartenaires. Formule = nom du billet (ticketName). Ouvre la remise −10 % abonné, hors connexion.
+const SOURCE_DEMI_ABONNES = 'tickie-demi';
+
+/** billets = tickets Tickie déjà filtrés (VALID, bons types). Remplace toutes les lignes « tickie-demi ». */
+function majAbonnesDemi_(billets) {
+  const shAbo = initialiserOngletAbonnes_();
+  const maintenant = new Date();
+  const existant = shAbo.getLastRow() > 1 ? shAbo.getRange(2, 1, shAbo.getLastRow() - 1, ENTETES_ABONNES.length).getValues() : [];
+  const gardees = existant.filter(r => String(r[0]).trim() && String(r[5]).trim().toLowerCase() !== SOURCE_DEMI_ABONNES);
+  const connus = new Set(gardees.map(r => String(r[0]).trim()));
+  const nouvelles = [];
+  (billets || []).forEach(b => {
+    const code = String(b.barcode || '').trim();
+    if (!code || connus.has(code)) return;
+    connus.add(code);
+    const nc = String(b.name || '').trim().split(/\s+/).filter(String);
+    nouvelles.push([code, String(b.firstname || b.prename || nc[0] || '').trim(), String(b.lastname || nc.slice(1).join(' ') || '').trim(),
+      String(b.email || '').trim().toLowerCase(), String(b.ticketName || 'Demi-abonnement').trim(), SOURCE_DEMI_ABONNES, true,
+      SAISON_ABONNEMENTS, maintenant]);
+  });
+  const toutes = gardees.concat(nouvelles);
+  if (shAbo.getLastRow() > 1) shAbo.getRange(2, 1, shAbo.getLastRow() - 1, ENTETES_ABONNES.length).clearContent();
+  if (toutes.length) {
+    shAbo.getRange(2, 1, toutes.length, ENTETES_ABONNES.length).setValues(toutes);
+    shAbo.getRange(2, 1, toutes.length, 1).setNumberFormat('@');
+  }
+  return nouvelles.length;
+}
+
+/** Menu : relit tout de suite les demi-abonnés dans Tickie (sinon fait par la mise à jour des retraits). */
+function importerDemiAbonnesMenu() {
+  try {
+    if (typeof retraitsLireBilletsDemi_ !== 'function') throw new Error('Retraits_Billets.gs pas à jour dans le projet Apps Script.');
+    const d = retraitsLireBilletsDemi_();
+    if (!d.ok) throw new Error(d.erreur);
+    const n = majAbonnesDemi_(d.billets);
+    logDiag('importerDemiAbonnes', 'INFO', n + ' demi-abonné(s) dans 16_ABONNES.');
+    SpreadsheetApp.getActiveSpreadsheet().toast(n + ' demi-abonné(s) à jour. Rechargez les tablettes.', '✅ Demi-abonnés', 8);
+  } catch (e) {
+    SpreadsheetApp.getUi().alert('Import demi-abonnés impossible', e.message, SpreadsheetApp.getUi().ButtonSet.OK);
+  }
+}
+
 function importerAbonnesMenu() {
   try {
     SpreadsheetApp.getActiveSpreadsheet().toast(importerAbonnesTickie() + ' Rechargez les tablettes.', '✅ Abonnés', 8);
@@ -1255,6 +1304,7 @@ function onOpen() {
     .addItem('Import Pennylane Achats',         'importPennylaneAchats')
     .addItem('Import Boutique en ligne',        'importBoutiqueLigne')
     .addItem('🎫 Importer les abonnés (export Tickie)', 'importerAbonnesMenu')
+    .addItem('🧣 Mettre à jour les demi-abonnés (Tickie)', 'importerDemiAbonnesMenu')
     .addItem('🤝 Importer les billets partenaires (CROUS)', 'importerBilletsPartenairesMenu')
     .addSeparator()
     .addItem('--- Analyses ---',                'menuTitre3')
