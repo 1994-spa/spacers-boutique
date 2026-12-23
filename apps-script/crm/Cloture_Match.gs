@@ -401,7 +401,7 @@ function cm_onglet_(ss, nom, entetes) {
     sh = ss.insertSheet(nom);
     sh.getRange(1, 1, 1, entetes.length).setValues([entetes]).setFontWeight('bold').setBackground('#0b1f3a').setFontColor('#ffffff');
     sh.setFrozenRows(1);
-  }
+  } else if (!String(sh.getRange(1, 1).getValue()).trim()) sh.getRange(1, 1, 1, entetes.length).setValues([entetes]);   // création coupée en route
   return sh;
 }
 function cm_cles_(sh) {

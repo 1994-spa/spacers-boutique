@@ -178,7 +178,7 @@ console.log('7. Retours des agents du 23/12 (soir)');
 V.appendRow([new Date(2026, 9, 17, 20), 'hors_match', 'RV-01-1710', '', 'Écharpe', '', 1, 15, 15, "Spacer's vs Sète", 'B2', '2026-2027', 'À confirmer', '', '']);
 M.appendRow(run('SB.ENTETES_MOUVEMENTS').map(k => ({ horodatage: new Date(2026, 11, 5, 19), type: 'RETRAIT_ADDON', ref_boutique: 'ECH-TU', produit: 'Écharpe', point: 'B1', quantite: -1, valeur: -5, type_dotation: 'Demi-abonnement', match: "Spacer's vs Nice" }[k] || '')));
 P.set(P.find(8, 'ECH-TU', 2), 6, 0);
-const NT = crm.insertSheet('26c_NOTES_TABLETTE'); NT.appendRow(run('CM.ENT_NOTES')); NT.appendRow(['n1', new Date(), "Spacer's vs Nice", '', 'B1', 's', 'À voir', 'Relais Marie → Thomas : tiroir -5,00 €']);
+const NT = crm.getSheetByName('26c_NOTES_TABLETTE'); check(NT && NT.get(1, 1) === 'cle', '26c créé dès la mise en forme, avec ses en-têtes'); NT.appendRow(['n1', new Date(), "Spacer's vs Nice", '', 'B1', 's', 'À voir', 'Relais Marie → Thomas : tiroir -5,00 €']);
 run('majFichierBoutique()'); run('fb_activerCRM_()'); run('dy_tourner_(false)');
 const f3 = texte('FINANCES', 11);
 check(/Caisse jamais comptée : Sète VIP\|15/.test(f3), 'vente VIP notée à la main : comptée dans « Caisse jamais comptée »');

@@ -85,6 +85,7 @@ function dy_installer() {
  */
 function bs_basculer() {
   fb_activerCRM_();
+  if (typeof cm_onglet_ === 'function') cm_onglet_(SpreadsheetApp.getActive(), CM.NOTES, CM.ENT_NOTES);   // 26c créé avant le premier envoi
   const ss = fb_fichier_();
   if (!fb_prendreJeton_()) throw new Error('Une mise à jour tourne : relancer dans une minute.');
   try {

@@ -148,7 +148,7 @@ function fi_construire_(ss, D) {
   F.matchs.forEach(m => [['GP', m.gp], ['VIP', m.vip]].forEach(([b, ca]) => { if (ca > 0 && !F.clotures.some(c => c.match === m.match && c.boutique === b)) jamais.push({ nom: court(m.match) + ' ' + b, ca: ca }); }));
   if (jamais.length) reg('Caisse jamais comptée : ' + jamais.map(x => x.nom).join(', '), Math.round(jamais.reduce((s, x) => s + x.ca, 0) * 100) / 100, eur, 'Comparer aux tickets CB ou au relevé bancaire, puis onglet ' + FB.T.APR);
   Object.keys(F.nonSorties).forEach(k => reg('Ventes pas sorties du stock : ' + k.replace(/^Spacer's vs /, ''), F.nonSorties[k], ent, 'Refaire « Envoyer toutes les ventes » ; si la ligne reste, prévenir Clément'));
-  if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer » (déjà dans la ligne « jamais comptée »)', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel');
+  if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer »', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel. Compris dans « jamais comptée » tant que la caisse du match n\'est pas contrôlée');
   if (sansPrix) reg('Pièces en stock sans prix d\'achat', sansPrix, ent, 'Prix sur la facture du fournisseur');
   if (sansAchat) reg('Valeur de stock sans achat enregistré', sansAchat, eur, 'Factures à retrouver');
   F.factures.filter(f => /^⚠/.test(f.etat)).forEach(f => reg('Facture ' + f.n, f.ht, eur, f.etat.replace(/^⚠ /, '')));
