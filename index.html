@@ -1876,7 +1876,7 @@ function offrir(motif){if(!pendV)return;pendV.motif=motif;$('ov-offert').classLi
 function ouvrirEsp(){
   const items=Object.values(pan);if(!items.length){toast('Panier vide');return;}
   const tot=items.reduce((s,i)=>s+i.prix_vente*i.qty,0);
-  espCts=0;espBil=[];pendV={mode:'Espèces',tot,items:items.map(i=>({...i})),monnaie:0};
+  espCts=0;espBil=[];_juste=false;pendV={mode:'Espèces',tot,items:items.map(i=>({...i})),monnaie:0};
   majPaiementEnCours();$('eGv').textContent='—';$('eGv').className='egv';$('eDet').textContent='';$('eManque').style.display='none';
   $('eChBox').style.display='none';$('nkOk').disabled=true;
   rPayScan();ss('s-esp');
@@ -1884,12 +1884,15 @@ function ouvrirEsp(){
 // espCts = centimes ; saisie en euros entiers
 // Billets : ils s'additionnent (50 puis 20 = 70). Le clavier, lui, repart de zéro après un billet.
 // Le même billet touché deux fois en moins de 0,2 s = doigt qui rebondit : compté une fois.
-let espBil=[],_bilT=0,_bilV=0;
-function setBillet(eur){const t=Date.now();if(eur===_bilV&&t-_bilT<220)return;_bilT=t;_bilV=eur;if(!espBil.length&&espCts)espBil.push(espCts/100);espBil.push(eur);espCts+=Math.round(eur*100);mEsp();}
-function espEffacer(){espBil=[];espCts=0;mEsp();}
-function setExact(){if(!pendV)return;espBil=[];espCts=Math.round(pendV.tot*100);mEsp();}
-function nk(v){if(espBil.length){espBil=[];espCts=0;}const s=Math.round(espCts/100).toString();if(s.length>=4)return;espCts=(parseInt((espCts?s:'')+v,10)||0)*100;mEsp();}
-function nkDel(){if(espBil.length){espCts-=Math.round(espBil.pop()*100);mEsp();return;}const s=Math.round(espCts/100).toString();espCts=s.length>1?parseInt(s.slice(0,-1),10)*100:0;mEsp();}
+let espBil=[],_bilT=0,_bilV=0,_juste=false;   // _juste : « Compte juste » vient d'être touché, le billet ou chiffre suivant repart de zéro
+function setBillet(eur){const t=Date.now();if(_juste){_juste=false;espCts=0;}
+  const assez=pendV&&espCts>=Math.round(pendV.tot*100);
+  if(eur===_bilV&&espCts&&t-_bilT<(assez?1000:250))return;   // somme déjà suffisante : un 2e toucher rapide est une erreur
+  _bilT=t;_bilV=eur;if(!espBil.length&&espCts)espBil.push(espCts/100);espBil.push(eur);espCts+=Math.round(eur*100);mEsp();}
+function espEffacer(){_juste=false;espBil=[];espCts=0;mEsp();}
+function setExact(){if(!pendV)return;_juste=true;espBil=[];espCts=Math.round(pendV.tot*100);mEsp();}
+function nk(v){if(_juste){_juste=false;espCts=0;}if(espBil.length){espBil=[];espCts=0;}const s=Math.round(espCts/100).toString();if(s.length>=4)return;espCts=(parseInt((espCts?s:'')+v,10)||0)*100;mEsp();}
+function nkDel(){if(_juste){espEffacer();return;}if(espBil.length){espCts-=Math.round(espBil.pop()*100);mEsp();return;}const s=Math.round(espCts/100).toString();espCts=s.length>1?parseInt(s.slice(0,-1),10)*100:0;mEsp();}
 function mEsp(){
   const totC=Math.round(pendV.tot*100),giv=espCts;
   const ge=$('eGv'),cb=$('eChBox'),cv=$('eChV'),ok=$('nkOk'),mq=$('eManque');
@@ -1977,7 +1980,7 @@ let _repr=null,_snap=null;
 function reprendreArticles(){
   const x=_repr;_repr=null;if(!x)return;derniere=null;
   x.items.forEach(i=>{pan[i.k]={...i};if(!i.src){const p=prods.find(y=>y.id===i.id);if(p)p.ss=(stockOf(p)||0)-i.qty;}});
-  billet=x.billet||null;rGrid();rPan();
+  billet=billet||x.billet||null;rGrid();rPan();   // un billet scanné entre-temps est gardé
   if(billet)toast('Articles et remise remis au panier');
 }
 async function annuler(){
@@ -2068,7 +2071,7 @@ async function cloSess(){
     await dPut('sessions',s);
   }
   if(navigator.vibrate)navigator.vibrate([100,50,100]);
-  toast('Match clôturé ✓ Merci ! Rends la tablette au responsable.',6000);
+  toast('Match clôturé ✓ Rends la tablette au responsable.',3500);
   pilEnvoyer(true);
   goHome();
 }
