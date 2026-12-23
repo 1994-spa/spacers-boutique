@@ -1356,7 +1356,9 @@ async function fixSaison(){
 async function hCta(){
   const ouvertes=(await dAll('sessions')).filter(s=>s.statut==='ouvert').sort((a,b)=>b.date.localeCompare(a.date));
   const today=jourLocal();
-  const s=ouvertes.find(x=>x.date===today||(PIL.match&&x.date===PIL.match.dateMatch))||(PIL.match?null:ouvertes[0]);   // le bouton ouvre le match affiché, même de la veille
+  const s=ouvertes.find(x=>x.date===today||(PIL.match&&x.date===PIL.match.dateMatch))||(PIL.match?null:ouvertes[0]);   // le bouton ouvre le match affiché
+  if(s&&s.date<today&&!(PIL.match&&s.date===PIL.match.dateMatch)&&!await demander('Ce match est du '+s.date.split('-').reverse().join('/'),esc(s.match_label)+' n\'a pas été clôturé. Les ventes d\'aujourd\'hui ne vont pas dedans.','Ouvrir le match d\'aujourd\'hui','Finir et clôturer l\'ancien',true)){ouvrirSess(s.id);return;}
+  if(s&&s.date<today&&!(PIL.match&&s.date===PIL.match.dateMatch)){openNM();return;}
   if(s)ouvrirSess(s.id);else openNM();
 }
 async function rHome(){
@@ -2227,7 +2229,9 @@ async function lancerSync(){
     const sv=ventes.filter(v=>v.session_id===s.id);
     synL('Envoi : '+s.match_label+'…');
     // Session marquée « synchronisée » seulement si le CRM confirme l'avoir reçue (sinon elle reste en attente, sans risque de doublon)
-    try{const d=await fetchJSON(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'import_session',session:s,ventes:sv,stock_cloture:s.stock_cloture||[]})},90000);if(d.status!=='ok')throw new Error(d.message||'refusé par le CRM');s.statut='synchro';await dPut('sessions',s);ok++;synL('OK : '+s.match_label+' · '+(d.ventes_ajoutees||0)+' ligne(s)');}
+    try{const d=await fetchJSON(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'import_session',session:s,ventes:sv,stock_cloture:s.stock_cloture||[]})},90000);if(d.status!=='ok')throw new Error(d.message||'refusé par le CRM');s.statut='synchro';await dPut('sessions',s);ok++;
+      for(const v of sv){const p=prods.find(x=>x.id===v.produit_id);if(p){p.stock=(Number(p.stock)||0)-v.quantite;const {ss:_,...brut}=p;await dPut('produits',brut);}}   // en attendant le catalogue du club
+      synL('OK : '+s.match_label+' · '+(d.ventes_ajoutees||0)+' ligne(s)');}
     catch(e){synL('ERREUR : '+s.match_label+' — '+e.message);}
   }
   const nt=await envoyerTransfertsCRM(url);
