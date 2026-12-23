@@ -33,9 +33,10 @@
 const CM = {
   VENTES: '01_VENTES', LIVE: '21_LIGNES_LIVE', TRF: '24_TRANSFERTS_LIVE', CAL: '04b_CALENDRIER',
   CONTROLES: '25_CONTROLES_CAISSE',
-  TPE: '26_VENTES_TPE', CLOT: '26b_CLOTURES_TABLETTE', RAPPORT: '27_CLOTURE_MATCH', TELE: '28_TELECOLLECTES',
+  TPE: '26_VENTES_TPE', CLOT: '26b_CLOTURES_TABLETTE', NOTES: '26c_NOTES_TABLETTE', RAPPORT: '27_CLOTURE_MATCH', TELE: '28_TELECOLLECTES',
   ENT_TPE: ['cle', 'horodatage', 'match', 'boutique', 'session', 'benevole', 'produit', 'quantite', 'mode', 'CA_TTC', 'terminal', 'recu_le'],
   ENT_CLOT: ['cle', 'cloture_le', 'match', 'date_match', 'boutique', 'session', 'saisi_par', 'type', 'terminal', 'tablette_EUR', 'compte_EUR', 'ecart_EUR', 'tickets', 'recu_le'],
+  ENT_NOTES: ['cle', 'recu_le', 'match', 'date_match', 'boutique', 'session', 'genre', 'texte'],
   ENT_TELE: ['date_match', 'terminal', 'libelle', 'montant_EUR', 'nb_transactions', 'source (PDF / relevé)', 'saisi_par', 'commentaire'],
   // Terminaux (table de Clément du 24/11/2026) — même liste que la tablette
   TERMINAUX: {
@@ -58,7 +59,7 @@ const CM = {
 function cm_gardeAvantEb_(maintenant) {
   const pb = cm_problemesAvantEb_(maintenant || new Date());
   if (pb.length) throw new Error('eb_appliquer REFUSÉ — ' + pb.join(' · ') +
-    ' (ordre : « Synchroniser tout » sur les 2 tablettes → comptage d\'Élise dans « En boutique » → eb_simuler → eb_appliquer).');
+    ' (ordre : « Envoyer toutes les ventes » sur les 2 tablettes → comptage d\'Élise dans « En boutique » → eb_simuler → eb_appliquer).');
   return true;
 }
 
@@ -88,6 +89,8 @@ function cm_problemesAvantEb_(maintenant) {
   const colFait = trf.entetes.find(h => /^(appliqu|trait|fait)/i.test(h));
   if (colFait) {
     const att = trf.lignes.filter(l => !String(l[colFait] || '').trim() && String(l['ID transfert'] || '').trim()).length;
+    const coupe = trf.lignes.filter(l => /^🔒/.test(String(l[colFait] || ''))).length;
+    if (coupe) pb.push(coupe + ' transfert(s) GP ↔ VIP interrompu(s) : prévenir Clément');
     if (att) pb.push(att + ' transfert(s) GP ↔ VIP pas encore appliqué(s) (lancer appliquerTransferts)');
   }
   // c) match en cours (04b_CALENDRIER)
@@ -147,7 +150,10 @@ function cm_matchEnCours_(ss, maintenant) {
     const h = l['Heure'] instanceof Date ? Utilities.formatDate(l['Heure'], CM.TZ, 'HH:mm') : String(l['Heure'] || '18:00');
     const mm = /(\d{1,2})[:hH](\d{2})/.exec(h); if (!mm) continue;
     const debut = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(mm[1]), Number(mm[2]));
-    if (maintenant >= new Date(debut.getTime() - CM.AVANT_MATCH_MIN * 6e4) && maintenant <= new Date(debut.getTime() + CM.APRES_MATCH_MIN * 6e4))
+    // double affiche (France Avenir puis Spacer's) : l'heure du calendrier est celle du premier match, la boutique vend de 16 h à 21 h
+    const double = Number(mm[1]) < 17 && l["Adversaire Spacer's"] && /&/.test(String(l['Match'])) && !/^\s*spacer/i.test(String(l['Match']));
+    const de = double ? 120 : -CM.AVANT_MATCH_MIN, a = double ? 420 : CM.APRES_MATCH_MIN;
+    if (maintenant >= new Date(debut.getTime() + de * 6e4) && maintenant <= new Date(debut.getTime() + a * 6e4))
       return String(l["Adversaire Spacer's"] ? "Spacer's vs " + l["Adversaire Spacer's"] : l['Match'] || '') + ' à ' + h;
   }
   return '';
@@ -181,6 +187,17 @@ function cm_apresImport_(payload) {
   const rowsC = [];
   if (c && typeof c === 'object') {
     const shC = cm_onglet_(ss, CM.CLOT, CM.ENT_CLOT);
+    // 23/12/2026 : clôture refaite après réouverture → elle remplace l'ancienne (gardée en note dans 26c)
+    if (shC.getLastRow() > 1) {
+      const iS = CM.ENT_CLOT.indexOf('session'), iQ = CM.ENT_CLOT.indexOf('cloture_le'), val = n => CM.ENT_CLOT.indexOf(n);
+      const old = shC.getDataRange().getValues(), quand = cm_date_(c.ts);
+      for (let i = old.length - 1; i >= 1; i--) {
+        const l = old[i], d = cm_date_(l[iQ]);
+        if (String(l[iS]) !== String(s.id) || !quand || !d || quand - d < 1000) continue;
+        if (l[val('ecart_EUR')] !== '' && Number(l[val('ecart_EUR')])) (s.erreurs = s.erreurs || []).push('Clôture précédente (' + Utilities.formatDate(d, CM.TZ, 'HH:mm') + '), ' + String(l[val('type')]).split(' ')[0] + ' : écart ' + cm_eur_(l[val('ecart_EUR')]));
+        shC.deleteRow(i + 1);
+      }
+    }
     const dejaC = cm_cles_(shC);
     const base = (type, terminal, tab, compte, tickets) => {
       const cle = s.id + '|' + type + '|' + (terminal || '');
@@ -197,7 +214,24 @@ function cm_apresImport_(payload) {
     base('Espèces (net du fond de ' + fond + ' €)', '', c.esp_tablette, (tiroir === '' || tiroir === null || tiroir === undefined) ? '' : cm_num_(tiroir) - fond);
     if (rowsC.length) shC.getRange(shC.getLastRow() + 1, 1, rowsC.length, CM.ENT_CLOT.length).setValues(rowsC);
   }
-  return { tpe: rowsT.length, cloture: rowsC.length };
+  // 23/12/2026 : fond d'ouverture, relais, recomptages, erreurs signalées, mot du bénévole → 26c, lu par l'onglet CAISSE
+  const notes = [];
+  (s.erreurs || []).forEach(t => notes.push(['À voir', t]));
+  (s.reouvertures || []).forEach(t => notes.push(['À voir', 'Caisse rouverte après clôture le ' + Utilities.formatDate(new Date(t), CM.TZ, 'dd/MM à HH:mm')]));
+  (s.releves || []).forEach(r => notes.push(['Relais', (r.de || '?') + ' → ' + (r.vers || '?') + ' : ' + (r.ecart_esp === null || r.ecart_esp === undefined ? 'tiroir non compté' : 'tiroir compté ' + cm_eur_(r.esp_comptees) + ', attendu ' + cm_eur_(r.esp_attendues))]));
+  if (String(s.note_transmission || '').trim()) notes.push(['Mot du bénévole', String(s.note_transmission).trim()]);
+  let nbNotes = 0;
+  if (notes.length) {
+    const shN = cm_onglet_(ss, CM.NOTES, CM.ENT_NOTES), dejaN = cm_cles_(shN), rowsN = [];
+    notes.forEach(([g, t]) => {
+      t = String(t).slice(0, 400); const cle = s.id + '|' + g + '|' + t;
+      if (dejaN[cle]) return; dejaN[cle] = 1;
+      rowsN.push([cle, now, match, String(s.date || ''), b, s.id, g, /^[=+@-]/.test(t) ? "'" + t : t]);
+    });
+    if (rowsN.length) shN.getRange(shN.getLastRow() + 1, 1, rowsN.length, CM.ENT_NOTES.length).setValues(rowsN);
+    nbNotes = rowsN.length;
+  }
+  return { tpe: rowsT.length, cloture: rowsC.length, notes: nbNotes };
 }
 
 /* ============================ 3. RAPPORT DE CLÔTURE ============================ */
@@ -331,7 +365,7 @@ function cm_ecrireRapport_(ss, R) {
   push(R.resume);
   push('');
   push('1. Synchronisation des tablettes', 'articles vus en direct mais pas dans 01_VENTES');
-  R.synchro.forEach(s => push(cm_nomB_(s.boutique), s.manque, s.manque ? '❌ faire « Synchroniser tout »' : '✅'));
+  R.synchro.forEach(s => push(cm_nomB_(s.boutique), s.manque, s.manque ? '❌ faire « Envoyer toutes les ventes »' : '✅'));
   push('');
   push('2. Ventes (01_VENTES)', 'sessions tablette', 'articles', 'CA TTC', 'dont CB', 'dont espèces', 'autre', 'offerts (art.)', 'hors catalogue (art.)');
   R.boutiques.forEach(b => push(cm_nomB_(b.boutique), b.sessions, b.articles, b.ca, b.cb, b.esp, b.autre, b.offerts, b.divers));
@@ -367,7 +401,7 @@ function cm_onglet_(ss, nom, entetes) {
     sh = ss.insertSheet(nom);
     sh.getRange(1, 1, 1, entetes.length).setValues([entetes]).setFontWeight('bold').setBackground('#0b1f3a').setFontColor('#ffffff');
     sh.setFrozenRows(1);
-  }
+  } else if (!String(sh.getRange(1, 1).getValue()).trim()) sh.getRange(1, 1, 1, entetes.length).setValues([entetes]);   // création coupée en route
   return sh;
 }
 function cm_cles_(sh) {
@@ -393,3 +427,13 @@ function cm_nomB_(b) { return b === 'B2' ? 'Boutique VIP' : 'Boutique GP'; }
 function cm_estDivers_(ref, produit) { return /^divers/i.test(String(ref || '').trim()) || /^divers/i.test(String(produit || '').trim()); }
 function cm_eur_(v) { return cm_r2_(v).toFixed(2).replace('.', ',') + ' €'; }
 function cm_signe_(v) { return (v > 0 ? '+' : '') + cm_eur_(v); }
+
+function cm_gardeComptage_() {
+  const ss = SpreadsheetApp.getActive(), pb = [], t = cm_lire_(ss, CM.TRF);
+  const fait = t.entetes.find(h => /^appliqu/i.test(h));
+  const att = t.lignes.filter(l => String(l['ID transfert'] || '').trim() && !(fait && String(l[fait] || '').trim())).length;
+  if (att) pb.push(att + ' transfert(s) GP ↔ VIP pas encore appliqué(s)');
+  const m = cm_matchEnCours_(ss, new Date());
+  if (m) pb.push('match en cours (' + m + ')');
+  if (pb.length) throw new Error('Comptage refusé — ' + pb.join(' · ') + '. Rien n\'a été enregistré.');
+}

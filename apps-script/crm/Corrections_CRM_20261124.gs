@@ -230,3 +230,115 @@ function cc_recalculer_(ss, utile) {
 function cc_diag_(ss, message) {
   try { if (typeof logDiag === 'function' && cc_crmActif_(ss)) logDiag('cc_appliquer', 'INFO', message); } catch (e) { /* facultatif */ }
 }
+
+
+/* ============================================================================
+ *  30/11/2026 (Clément) — régularisations décidées après le contrôle du CRM
+ *   1. Maillots partenaires (réf. MAP-*) : 55 € → 62 €, comme les autres maillots.
+ *   2. Fiches inactives de la saison 2025-2026 (« Maillot domicile », « Casquette ») :
+ *      stocks Dépôt / GP / VIP mis à 0, tracés en AJUSTEMENT_INVENTAIRE.
+ *   3. 17_RETRAITS : add-ons des matchs passés (avant Paris) remis au stand mais jamais
+ *      enregistrés → « Remis », SANS mouvement de stock (ils sont déjà sortis).
+ *   r30_simuler() n'écrit rien ; r30_appliquer() écrit et journalise dans 99_DIAGNOSTIC.
+ * ========================================================================== */
+const R30 = {
+  PRIX_MAP: 62,
+  INACTIFS: ['Maillot domicile', 'Casquette'],
+  RETRAITS_AVANT: new Date(2026, 10, 28),   // matchs antérieurs à Paris (28/11)
+  NB_RETRAITS_ATTENDU: 9,                   // 8 écharpes + 1 maillot (contrôle du 30/11)
+  AUTEUR: 'Clément (régul 30/11)'
+};
+
+function r30_simuler() { const out = r30_executer_(false); Logger.log(out.join('\n')); return out; }
+
+function r30_appliquer() {
+  const out = sb_avecVerrou_(() => r30_executer_(true));
+  try { if (typeof rafraichirSynthese_ === 'function') rafraichirSynthese_(); } catch (e) {}
+  Logger.log(out.join('\n'));
+  logDiag('Regul 30/11', 'INFO', out.join('\n'));
+  return out;
+}
+
+function r30_executer_(ecrire) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const out = [ecrire ? '— APPLICATION —' : '— SIMULATION (rien n\'est écrit) —'];
+
+  // 1 et 2 : 03_PRODUITS
+  const shP = ss.getSheetByName('03_PRODUITS');
+  const v = shP.getDataRange().getValues();
+  const h = v[0].map(x => String(x).trim().toLowerCase());
+  const c = n => h.indexOf(n);
+  const cP = c('produit'), cPx = c('prix_vente'), cR = c('stock_r'), cB1 = c('stock_b1'), cB2 = c('stock_b2'),
+        cRef = c('ref_boutique'), cA = c('actif'), cCout = c('cout');
+  if ([cP, cPx, cR, cB1, cB2, cRef, cA].some(i => i < 0)) throw new Error('Colonnes de 03_PRODUITS introuvables.');
+  let nPrix = 0;
+  for (let i = 1; i < v.length; i++) {
+    const ref = String(v[i][cRef] || '').trim();
+    if (!/^MAP-/.test(ref) || Number(v[i][cPx]) === R30.PRIX_MAP) continue;
+    out.push('Prix ' + ref + ' (' + v[i][cP] + ') : ' + v[i][cPx] + ' € → ' + R30.PRIX_MAP + ' €');
+    if (ecrire) shP.getRange(i + 1, cPx + 1).setValue(R30.PRIX_MAP);
+    nPrix++;
+  }
+  if (!nPrix) out.push('Prix des maillots partenaires : déjà à ' + R30.PRIX_MAP + ' €.');
+
+  let nStock = 0;
+  for (let i = 1; i < v.length; i++) {
+    const nom = String(v[i][cP] || '').trim();
+    if (R30.INACTIFS.indexOf(nom) < 0) continue;
+    if (v[i][cA] === true || String(v[i][cA]).toUpperCase() === 'TRUE') { out.push('⏸ ' + nom + ' est actif : non touché.'); continue; }
+    const cout = Number(v[i][cCout]) || 0;
+    [['R', cR], ['B1', cB1], ['B2', cB2]].forEach(([pt, ci]) => {
+      const q = Number(v[i][ci]) || 0;
+      if (!q) return;
+      out.push('Stock ' + nom + ' (2025-2026) ' + pt + ' : ' + q + ' → 0');
+      nStock++;
+      if (!ecrire) return;
+      shP.getRange(i + 1, ci + 1).setValue(0);
+      if (typeof sb_mouvement_ === 'function') sb_mouvement_({
+        type: 'AJUSTEMENT_INVENTAIRE', ref_boutique: '', produit: nom, point: pt, quantite: -q,
+        cout_unitaire: cout, valeur: -Math.round(q * cout * 100) / 100, auteur: R30.AUTEUR,
+        commentaire: 'Sortie du stock de la saison 2025-2026 (décision du 30/11)'
+      });
+    });
+  }
+  if (!nStock) out.push('Stocks 2025-2026 : déjà à 0.');
+
+  // 3 : 17_RETRAITS
+  const shR = ss.getSheetByName('17_RETRAITS');
+  const rv = shR.getDataRange().getValues();
+  const H = rv[0].map(x => String(x).trim());
+  const k = n => H.indexOf(n);
+  ['cle', 'statut', 'quantite', 'qte_remise', 'date_evenement', 'remis_le', 'remis_par', 'stock_traite', 'maj']
+    .forEach(n => { if (k(n) < 0) throw new Error('Colonne ' + n + ' absente de 17_RETRAITS.'); });
+  const lignes = [];
+  let total = 0;
+  for (let i = 1; i < rv.length; i++) {
+    const r = rv[i], st = String(r[k('statut')]);
+    const reste = (Number(r[k('quantite')]) || 0) - (Number(r[k('qte_remise')]) || 0);
+    const d = r[k('date_evenement')];
+    if (st === 'Annulé' || st === 'Remis' || reste <= 0) continue;
+    if (!(d instanceof Date) || d >= R30.RETRAITS_AVANT) continue;
+    lignes.push(i); total += reste;
+    out.push('Retrait ' + r[k('prenom')] + ' ' + String(r[k('nom')]).charAt(0) + '. · ' + r[k('produit')] + ' · ' + r[k('evenement')] + ' · ' + reste);
+  }
+  if (total !== R30.NB_RETRAITS_ATTENDU) {
+    out.push('⏸ ' + total + ' article(s) à remettre trouvés au lieu de ' + R30.NB_RETRAITS_ATTENDU + ' : retraits non modifiés.');
+  } else {
+    out.push('→ ' + total + ' article(s) passés à « Remis », sans mouvement de stock.');
+    if (ecrire) {
+      const now = new Date();
+      lignes.forEach(i => {
+        const r = rv[i];
+        r[k('qte_remise')] = r[k('quantite')];
+        r[k('statut')] = 'Remis';
+        r[k('remis_le')] = now;
+        r[k('remis_par')] = R30.AUTEUR + ' — déjà sorti du stock';
+        r[k('stock_traite')] = 'O';
+        r[k('maj')] = now;
+        shR.getRange(i + 1, 1, 1, H.length).setValues([r]);
+      });
+      if (k('codes_billets') >= 0) shR.getRange(2, k('codes_billets') + 1, rv.length - 1, 1).setNumberFormat('@');
+    }
+  }
+  return out;
+}

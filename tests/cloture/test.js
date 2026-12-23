@@ -8,7 +8,7 @@ const check = (c, m) => { assert(c, m); ok++; console.log('  ✓ ' + m); };
 
 function monter() {
   const T = creerContexte(), { ctx, crm } = T;
-  vm.runInContext(GS, ctx);
+  // Cloture_Match.gs est chargé par le harnais
   const V = crm.insertSheet('01_VENTES');
   V.appendRow(['date', 'source', 'commande', 'email', 'produit', 'categorie', 'quantite', 'prix_unitaire', 'CA', 'match_associe', 'boutique_id', 'saison', 'mode_paiement']);
   const L = crm.insertSheet('21_LIGNES_LIVE');

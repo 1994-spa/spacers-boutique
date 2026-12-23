@@ -33,7 +33,7 @@
 
 const INV = {
   ID_PAR_DEFAUT: '1b33hMr4zkgKcwByCRNKket3LpRClclxTssxs25M6xY8',
-  ONGLETS: ['En boutique', 'Stock Total'],
+  ONGLETS: ['En boutique'],   // 23/11/2026 : l'onglet « Stock Total » n'existe plus (le stock total se lit dans 🔄 STOCK LIVE)
   JOURNAL: '🔄 MAJ auto (CRM)',
   JOURNAL_VENTES: 'Journal ventes',
   COL_MAJ: 'Stock MAJ',
@@ -66,6 +66,9 @@ const INV_FAMILLES = [
   { nom: 'Sticker',             produit: /sticker/,                       tableau: /stickers?/,  tu: true },
   { nom: 'Mug',                 produit: /\bmugs?\b/,                    tableau: /\bmugs?\b/, tu: true },
   { nom: 'Casquette',           produit: /casquette/,                     tableau: /casquettes?/, tu: true },
+  // 23/11/2026 : familles ajoutées (tableaux « B_Chaussettes_GP/VIP » et « B_Bonnet_GP/VIP »)
+  { nom: 'Chaussettes',         produit: /cha-|chaussette/,               tableau: /chaussettes?/ },
+  { nom: 'Bonnet',              produit: /bon-|bonnet/,                   tableau: /bonnets?/ },
 ];
 
 const INV_JOURNAL_COLS = ['Clé', 'Traité le', 'Date mouvement', 'Origine', 'Match', 'Stand', 'Article',
@@ -170,12 +173,17 @@ function invAppliquer_(tableaux, m, maj) {
     res['En boutique'] = res['Stock Total'] = { statut: 'article non reconnu' };
   } else if (m.stand === 'HORS') {
     res['En boutique'] = { statut: 'OK', horsMatch: true };
-    let st = invDecompter_(tableaux, 'Stock Total', fam, 'GP', m.taille, m.qte, maj);
-    if (/pas de tableau/.test(st.statut)) st = invDecompter_(tableaux, 'Stock Total', fam, 'VIP', m.taille, m.qte, maj);
-    res['Stock Total'] = st;
+    // 23/11/2026 : sans « Stock Total », une vente hors match ne se décompte plus ici (dépôt = CRM, page Gestion)
+    if (INV.ONGLETS.indexOf('Stock Total') < 0) res['Stock Total'] = { statut: 'hors match : non décompté ici (dépôt géré dans le CRM)' };
+    if (INV.ONGLETS.indexOf('Stock Total') >= 0) {
+      let st = invDecompter_(tableaux, 'Stock Total', fam, 'GP', invTailleFamille_(fam, m.taille), m.qte, maj);
+      if (/pas de tableau/.test(st.statut)) st = invDecompter_(tableaux, 'Stock Total', fam, 'VIP', invTailleFamille_(fam, m.taille), m.qte, maj);
+      res['Stock Total'] = st;
+    }
   } else {
-    INV.ONGLETS.forEach(function (o) { res[o] = invDecompter_(tableaux, o, fam, m.stand, m.taille, m.qte, maj); });
+    INV.ONGLETS.forEach(function (o) { res[o] = invDecompter_(tableaux, o, fam, m.stand, invTailleFamille_(fam, m.taille), m.qte, maj); });
   }
+  if (!res['Stock Total']) res['Stock Total'] = { statut: 'OK' };   // onglet retiré le 23/11/2026
   const b = res['En boutique'], s = res['Stock Total'];
   const pb = [b, s].map(function (x) { return x.statut; }).filter(function (x) { return x !== 'OK'; });
   const fmt = function (lib, x) { return x.avant === undefined ? '' : lib + ' ' + x.avant + '→' + x.apres; };
@@ -191,12 +199,12 @@ function invAppliquerTransfert_(tableaux, m, maj) {
   if (!fam) { const x = { statut: 'article non reconnu' }; return { b: x, s: x, statut: 'À vérifier : article non reconnu' }; }
   const res = {}, pb = [];
   INV.ONGLETS.forEach(function (o) {
-    const sort = invDecompter_(tableaux, o, fam, m.transfert.de, m.taille, m.qte, maj);
-    const entre = invDecompter_(tableaux, o, fam, m.transfert.vers, m.taille, -m.qte, maj);
+    const sort = invDecompter_(tableaux, o, fam, m.transfert.de, invTailleFamille_(fam, m.taille), m.qte, maj);
+    const entre = invDecompter_(tableaux, o, fam, m.transfert.vers, invTailleFamille_(fam, m.taille), -m.qte, maj);
     [sort, entre].forEach(function (x) { if (x.statut !== 'OK') pb.push(x.statut); });
     res[o] = { statut: sort.statut, avant: sort.avant, apres: sort.apres };
   });
-  return { b: res['En boutique'], s: res['Stock Total'], statut: pb.length ? 'À vérifier : ' + pb.join(' / ') : 'OK', famille: fam };
+  return { b: res['En boutique'], s: res['Stock Total'] || { statut: 'OK' }, statut: pb.length ? 'À vérifier : ' + pb.join(' / ') : 'OK', famille: fam };
 }
 
 function invTrace_(cle, m, r) {
@@ -340,6 +348,7 @@ function invJournalVentes_(ss, meta) {
   tete[hdr].forEach(function (v, i) {
     const k = invNorm_(v);
     if (k === 'date') h.date = i; else if (k === 'article') h.article = i; else if (k === 'taille') h.taille = i;
+    else if (k === 'couleur' && h.couleur === undefined) h.couleur = i;   // 23/11/2026 : couleur des bonnets
     else if (/^quantit/.test(k)) h.qte = i; else if (k === 'prix') h.prix = i; else if (/^(boutique|lieu)/.test(k)) h.lieu = i;
     else if (/^infos?$/.test(k)) h.info = i; else if (k === invNorm_(INV.COL_MAJ)) h.maj = i;
   });
@@ -376,7 +385,9 @@ function invLignesManuelles_(jv, depuis) {
         Utilities.formatDate(depuis, 'Europe/Paris', 'dd/MM/yy') + '). Corriger la date pour le décompter.');
       return;
     }
-    const fam = invFamille_(article), taille = invNormTaille_(r[c.taille]);
+    const fam = invFamille_(article);
+    const taille = invNormTaille_(r[c.taille]) ||
+      (fam && fam.nom === 'Bonnet' && c.couleur !== undefined ? invNormTaille_(r[c.couleur]) : '');   // bonnet : couleur saisie en « Couleur »
     if (!taille && !(fam && fam.tu)) return;                       // taille pas encore saisie
     out.push({ ligne: jv.hdr + 1 + i, origine: 'Saisie Journal ventes', ts: d, match: '', stand: lieu,
       produit: article, ref: '', taille: taille || 'TU', qte: qte });
@@ -442,12 +453,21 @@ function invCreerJournal_(ss) {
   sh.hideSheet();
   return sh;
 }
+// 23/11/2026 : article à taille unique (écharpe, sac, gourde…) → ligne « // » du tableau, quelle que soit la fin de la réf. (ex. SAC-TEAM)
+function invTailleFamille_(fam, taille) {
+  return fam && fam.tu ? 'TU' : (taille || 'TU');
+}
 function invFamille_(texte) {
   const n = invNorm_(texte);
   return INV_FAMILLES.filter(function (f) { return f.produit.test(n); })[0] || null;
 }
 // « Maillot Bleu Nuit - 152 » → 152 ; « Nara Tee 3XL » → 3XL ; ref MAI-BNU-140 → 140 ; Écharpe → TU
 function invTailleProduit_(produit, ref) {
+  // 23/11/2026 : bonnets → la « taille » du tableau est la couleur (Bleu / Blanc)
+  if (/bonnet|^bon-/i.test(String(produit || '') + ' ' + String(ref || ''))) {
+    const c = invNorm_(produit + ' ' + ref).match(/\b(bleu|blanc|ble|blc)\b/);
+    if (c) return /^bl(eu|e)$/.test(c[1]) ? 'BLEU' : 'BLANC';
+  }
   const r = String(ref || '').match(/-([A-Z0-9]+)$/i);
   if (r && !/^TU$/i.test(r[1]) && !/^(BNU|BCI|BLC|NAR)$/i.test(r[1])) return invNormTaille_(r[1]);
   const m = String(produit || '').match(/(?:-\s*|\s)(\d{2,3}|[2-4]?XS|[2-4]?XL|XXX?L|S|M|L|\d{1,2}\s?(?:y|ans))\s*$/i);
@@ -459,6 +479,7 @@ function invNormTaille_(v) {
   if (t === '//' || t === 'TU' || t === 'UNIQUE') return 'TU';
   if (t === 'XXL') t = '2XL';
   if (t === 'XXXL') t = '3XL';
+  t = t.replace(/^(\d{2})[-–\/](\d{2})$/, '$1$2');   // 23/11/2026 : « 39-42 » (tableau) = « 3942 » (réf. CHA-BLC-3942)
   t = t.replace(/ANS$/, 'Y');
   // Tailles enfants : la base est la taille en cm (116 à 164). « 8 ans », « 8Y », « 8A » → 128
   const age = t.match(/^(\d{1,2})(Y|A)$/);

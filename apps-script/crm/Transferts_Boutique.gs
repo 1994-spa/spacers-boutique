@@ -5,9 +5,7 @@
  *  Les deux boutiques n'ont pas le même stock et il n'y a pas d'internet sur place.
  *  Quand un article manque au stand VIP, le volant va le chercher en Grand Public
  *  (ou rapporte un réassort). La tablette enregistre le transfert hors ligne et
- *  l'envoie au CRM avec « Synchroniser tout » (doPost action=transferts de
- *  CRM_Boutique_V3.gs, même URL que la synchro de fin de match) → onglet 24_TRANSFERTS_LIVE.
- *  (Si le projet Pilotage est installé, il écrit aussi dans 24 : anti-doublon sur l'ID.)
+ *  l'envoie au pilotage dès qu'elle a du réseau → onglet 24_TRANSFERTS_LIVE.
  *
  *  Ce fichier applique ces transferts à 03_PRODUITS :
  *    stock du stand de départ − qté, stock du stand d'arrivée + qté,
@@ -18,53 +16,16 @@
  *  INSTALLATION (une fois)
  *   1. Projet Apps Script du classeur CRM Boutique (là où est Stock_Boutique.gs) :
  *      ➕ Fichier › Script, nom « Transferts_Boutique », coller ce fichier.
- *   2. Remplacer CRM_Boutique_V3.gs par la V3.5 (reçoit action=transferts).
- *   3. Sélectionner installerTransferts → ▶ Exécuter → autoriser.
+ *   2. Sélectionner installerTransferts → ▶ Exécuter → autoriser.
  *      (déclencheur toutes les 10 min ; ▶ appliquerTransferts pour lancer à la main)
- *   4. Déployer → Gérer les déploiements → ✏️ → Nouvelle version (l'URL des tablettes ne change pas).
+ *  Aucun nouveau déploiement Web App n'est nécessaire.
  * ============================================================================
  */
 
 const TB = {
   ONGLET: '24_TRANSFERTS_LIVE',
   COL_FAIT: 'Appliqué 03_PRODUITS',
-  // mêmes colonnes que Pilotage_Boutique.gs (PB_TRF_COLS)
-  COLS: ['Reçu le', 'Horodatage', 'Remis le', 'ID transfert', 'De', 'Vers', 'Réf.', 'Produit', 'Qté', 'Motif',
-         'Match', 'Session', 'Bénévole', 'ID vente', 'ID événement Tickie'],
 };
-
-/**
- * Appelé par le doPost de CRM_Boutique_V3.gs (déjà sous verrou) : enregistre les transferts
- * reçus de la tablette (idempotent sur l'ID), puis les applique à 03_PRODUITS.
- * Renvoie { recus: [ids], message }.
- */
-function tb_recevoirTransferts_(transferts) {
-  const sh = sb_ongletOuCree_(TB.ONGLET, TB.COLS.concat([TB.COL_FAIT]));
-  const c = sb_assurerColonnes_(sh, TB.COLS.concat([TB.COL_FAIT]));
-  const deja = {};
-  if (sh.getLastRow() > 1) sh.getRange(2, c['ID transfert'], sh.getLastRow() - 1, 1).getValues().forEach(r => { deja[String(r[0])] = 1; });
-  const recus = [], rows = [], now = new Date();
-  (transferts || []).forEach(t => {
-    if (!t || !t.id) return;
-    recus.push(t.id);   // accusé même si inexploitable : la tablette ne renvoie pas en boucle
-    const q = sb_num_(t.qte);
-    if (!(q > 0) || !SB.POINTS[t.de] || !SB.POINTS[t.vers] || t.de === t.vers || t.de === 'R' || t.vers === 'R') return;
-    if (deja[String(t.id)]) return;
-    deja[String(t.id)] = 1;
-    const v = {
-      'Reçu le': now, 'Horodatage': new Date(t.ts || Date.now()), 'Remis le': t.remis ? new Date(t.remis) : '',
-      'ID transfert': t.id, 'De': t.de, 'Vers': t.vers, 'Réf.': t.ref || '', 'Produit': t.nom || '', 'Qté': q,
-      'Motif': t.motif === 'vente' ? 'Course (vente)' : 'Réassort', 'Match': t.match || '', 'Session': t.session || '',
-      'Bénévole': t.benevole || '', 'ID vente': t.vente || '', 'ID événement Tickie': t.eventId || '',
-    };
-    const row = new Array(sh.getLastColumn()).fill('');
-    Object.keys(v).forEach(k => { row[c[k] - 1] = v[k]; });
-    rows.push(row);
-  });
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-  const bilan = appliquerTransferts_();
-  return { recus: recus, ajoutes: rows.length, message: bilan };
-}
 
 function installerTransferts() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'appliquerTransferts') ScriptApp.deleteTrigger(t); });
@@ -73,14 +34,9 @@ function installerTransferts() {
 }
 
 function appliquerTransferts() {
-  return sb_avecVerrou_(() => appliquerTransferts_());
-}
-
-/** Sans verrou : appelé sous le verrou du doPost ou de appliquerTransferts(). */
-function appliquerTransferts_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(TB.ONGLET);
   if (!sh || sh.getLastRow() < 2) return 'Transferts : aucun (onglet ' + TB.ONGLET + ' vide ou absent).';
-  {
+  return sb_avecVerrou_(() => {
     const c = sb_assurerColonnes_(sh, [TB.COL_FAIT]);
     ['ID transfert', 'De', 'Vers', 'Produit', 'Qté'].forEach(k => {
       if (!c[k]) throw new Error('Colonne « ' + k + ' » absente de ' + TB.ONGLET + '.');
@@ -89,7 +45,8 @@ function appliquerTransferts_() {
     const data = sh.getRange(2, 1, n, sh.getLastColumn()).getValues();
     const g = (r, k) => (c[k] ? r[c[k] - 1] : '');
     const P = sb_lireProduits_();
-    let nbOk = 0, nbPb = 0;
+    const vus = {}; data.forEach(r => { if (String(g(r, TB.COL_FAIT)).trim()) vus[String(g(r, 'ID transfert')).trim()] = 1; });
+    let nbOk = 0, nbPb = data.filter(r => /^🔒/.test(String(g(r, TB.COL_FAIT)))).length;   // transferts interrompus : à vérifier tant que la cellule n'est pas corrigée
 
     data.forEach((r, i) => {
       if (String(g(r, TB.COL_FAIT)).trim()) return;   // déjà traitée (ou signalée)
@@ -98,12 +55,15 @@ function appliquerTransferts_() {
       const q = Math.round(sb_num_(g(r, 'Qté')));
       const ref = String(g(r, 'Réf.')).trim(), nom = String(g(r, 'Produit')).trim();
       const marquer = v => sh.getRange(i + 2, c[TB.COL_FAIT]).setValue(v);
+      if (id && vus[id]) { marquer('✓ doublon ignoré'); return; }
+      vus[id] = 1;
       if (!id || !(q > 0) || !SB.POINTS[de] || !SB.POINTS[vers] || de === vers) { marquer('⚠ ligne invalide'); nbPb++; return; }
 
       const x = P.rows.find(p => ref && p.ref === ref) || P.rows.find(p => sb_norm_(p.produit) === sb_norm_(nom));
       if (!x) { marquer('⚠ produit inconnu (' + (ref || nom) + ') : corriger puis vider cette cellule'); nbPb++; return; }
 
       const avant = x[de];
+      marquer('🔒 en cours : si ce message reste, vérifier les deux boutiques avant de corriger'); SpreadsheetApp.flush();   // marqué AVANT d'écrire : jamais rejoué après une panne
       sb_set_(P, x, 'stock_' + de, x[de] - q);
       sb_set_(P, x, 'stock_' + vers, x[vers] + q);
       const motif = String(g(r, 'Motif') || 'Transfert'), match = String(g(r, 'Match') || '');
@@ -120,5 +80,22 @@ function appliquerTransferts_() {
       try { rafraichirSynthese_(); } catch (e) { console.warn('Synthèse stock : ' + e.message); }
     }
     return 'Transferts : ' + nbOk + ' appliqué(s), ' + nbPb + ' à vérifier.';
-  }
+  });
+}
+
+function tb_recevoirTransferts_(liste) {
+  const sh = sb_ongletOuCree_(TB.ONGLET, ['Reçu le', 'Horodatage', 'Remis le', 'ID transfert', 'De', 'Vers', 'Réf.', 'Produit', 'Qté',
+    'Motif', 'Match', 'Session', 'Bénévole', 'ID vente', 'ID événement Tickie']);
+  const c = sb_cols_(sh), n = sh.getLastRow() - 1, vus = {}, recus = [];
+  if (n > 0) sh.getRange(2, c['ID transfert'], n, 1).getValues().forEach(r => { vus[String(r[0]).trim()] = 1; });
+  (liste || []).forEach(t => {
+    const id = String(t.id || '').trim(); if (!id) return;
+    recus.push(id); if (vus[id]) return; vus[id] = 1;
+    const v = { 'Reçu le': new Date(), 'Horodatage': new Date(t.ts), 'Remis le': t.remis ? new Date(t.remis) : '', 'ID transfert': id, 'De': t.de, 'Vers': t.vers,
+      'Réf.': t.ref, 'Produit': t.nom, 'Qté': t.qte, 'Motif': t.motif === 'vente' ? 'Course (vente)' : 'Réassort', 'Match': t.match, 'Session': t.session, 'Bénévole': t.benevole, 'ID vente': t.vente, 'ID événement Tickie': t.eventId };
+    const row = new Array(sh.getLastColumn()).fill('');
+    Object.keys(v).forEach(k => { if (c[k]) row[c[k] - 1] = v[k] === undefined ? '' : v[k]; });
+    sh.appendRow(row);
+  });
+  return { recus: recus, message: appliquerTransferts() };
 }

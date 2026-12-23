@@ -15,6 +15,9 @@
  *                    (Retraits_Billets.gs) + menu « 🎁 Retraits add-ons » dans le classeur
  * V3.8 (25/11/2026) : remise bénévole au stand sur scan de l'accréditation (Benevoles_Remise.gs)
  *                    doGet ?action=get_benevoles · doPost { action:'remises_benevoles', remises:[…] }
+ * V3.9 (16/12/2026) : demi-abonnés lus dans Tickie → 16_ABONNES (source « tickie-demi », −10 % abonné, hors connexion)
+ *                    + écharpe offerte au scan du billet (Retraits_Billets.gs, clés DEMI|). Menu « 🧣 Mettre à jour
+ *                    les demi-abonnés ». Aucune colonne ajoutée ni déplacée (01_VENTES, 03_PRODUITS, 16_ABONNES).
  * V3.4 (05/10/2026) : remise abonnés −10 %
  *   - Onglet 16_ABONNES (cartes valides) alimenté par l'export billets Tickie (16b_IMPORT_ABONNES)
  *     + billets partenaires lus dans Tickie (CROUS : menu « 🤝 Importer les billets partenaires »,
@@ -314,7 +317,12 @@ function doPost(e) {
       const result = importSessionDepuisTablet(payload);
       // 25/11/2026 : terminal CB par vente + contrôle de clôture de la tablette (Cloture_Match.gs) — n'empêche jamais l'import
       if (typeof cm_apresImport_ === 'function') {
-        try { result.cloture = cm_apresImport_(payload); } catch (e) { logDiag('doPost', 'WARN', 'Cloture_Match : ' + e.message); }
+        // 23/12/2026 : un contrôle de caisse perdu ne passe plus inaperçu ; la tablette garde le match « à envoyer ». Le renvoi ne double rien.
+        try { result.cloture = cm_apresImport_(payload); }
+        catch (e) {
+          logDiag('doPost', 'ERROR', 'Cloture_Match : ' + e.message);
+          return jsonResponse({ status: 'error', message: 'Ventes reçues, mais comptage de caisse pas noté. Renvoie dans 2 minutes ; si le message revient, préviens Clément.' });
+        }
       }
       return jsonResponse({ status: 'ok', ...result });
     }
@@ -417,8 +425,15 @@ function importSessionDepuisTablet(payload) {
   const sorties = {};
   for (const v of ventes) {
     const cle = session.id + '_' + (v.id || slugify(v.produit_nom) + '_' + v.timestamp);
-    if (clesExist.has(cle)) continue;
     const q = Number(v.quantite) || 1;
+    // 23/12/2026 : toutes les ventes de la session comptent pour le stock ; ce qui en est déjà sorti est déduit plus bas.
+    // Un envoi coupé entre les ventes et le stock se complète donc tout seul au renvoi.
+    const refV = String(v.produit_ref || '').trim();
+    const k = (refV && refV !== 'DIVERS' && !/^DIVERS-/.test(refV)) ? 'ref:' + refV : slugify(v.produit_nom || v.produit_id);
+    sorties[k] = sorties[k] || { nom: v.produit_nom || v.produit_id, vendu: 0, offert: 0, neuf: 0 };
+    if (/offert/i.test(String(v.mode_paiement || ''))) sorties[k].offert += q; else sorties[k].vendu += q;
+    if (clesExist.has(cle)) continue;
+    sorties[k].neuf += q;
     const remise = Number(v.remise) || 0;
     extrasRemise.push([
       v.prix_brut !== undefined ? Number(v.prix_brut) || 0 : Number(v.prix_unitaire) || 0,
@@ -433,25 +448,23 @@ function importSessionDepuisTablet(payload) {
       matchLabel, boutiqueId, saison, v.mode_paiement || '',
     ]);
     clesExist.add(cle);
-    // 25/11/2026 : article retrouvé par sa RÉFÉRENCE quand la tablette l'envoie (un renommage dans 03_PRODUITS
-    // ne fait plus « produit inconnu » / stock non décompté), sinon par le nom comme avant
-    const refV = String(v.produit_ref || '').trim();
-    const k = (refV && refV !== 'DIVERS' && !/^DIVERS-/.test(refV)) ? 'ref:' + refV : slugify(v.produit_nom || v.produit_id);
-    sorties[k] = sorties[k] || { nom: v.produit_nom || v.produit_id, vendu: 0, offert: 0 };
-    if (/offert/i.test(String(v.mode_paiement || ''))) sorties[k].offert += q; else sorties[k].vendu += q;
   }
   if (nouvelles.length) {
-    const ligne0 = shVentes.getLastRow() + 1;
-    shVentes.getRange(ligne0, 1, nouvelles.length, nouvelles[0].length).setValues(nouvelles);
-    // Colonnes remise (V3.4), écrites par en-têtes
+    // Colonnes remise (V3.4) repérées par en-têtes ; ligne écrite EN UNE FOIS : un envoi coupé ne perd plus la remise
     const colsR = COLS_REMISE_VENTE.map(n => assurerColonne_(shVentes, n));
-    colsR.forEach((col, j) => {
-      shVentes.getRange(ligne0, col, nouvelles.length, 1).setValues(extrasRemise.map(r => [r[j]]));
-    });
+    const large = Math.max(nouvelles[0].length, ...colsR), ligne0 = shVentes.getLastRow() + 1;
+    shVentes.getRange(ligne0, 1, nouvelles.length, large).setValues(nouvelles.map((r, n) => {
+      const l = r.concat(new Array(large - r.length).fill(''));
+      colsR.forEach((col, j) => { l[col - 1] = extrasRemise[n][j]; });
+      return l;
+    }));
     shVentes.getRange(ligne0, colsR[0], nouvelles.length, 2).setNumberFormat(FORMAT_EUR);
     const nbRemises = extrasRemise.filter(r => r[1] > 0).length;
     if (nbRemises) logDiag('doPost', 'INFO', `${nbRemises} ligne(s) avec remise abonné.`);
   }
+  // 23/12/2026 : match rouvert par le responsable après un premier envoi → les ventes retirées depuis sur la tablette le sont aussi ici
+  const rouvert = !!(session.reouvertures || []).length && !!session.id;
+  if (rouvert) retirerVentesAbsentes_(session, ventes, boutiqueId);
 
   // ── 2. Stock : décrément des sorties ─────────────────────────
   const shProd   = getSheet(SHEET.PRODUITS);
@@ -468,31 +481,70 @@ function importSessionDepuisTablet(payload) {
   const attendu = {};
   stockCloture.forEach(sc => { attendu[slugify(sc.produit_nom || sc.produit_id)] = Number(sc.stock_restant); });
 
+  // Déjà sorti du stock pour cette session (mouvements portant son identifiant).
+  // Chaque sortie s'écrit en 3 temps : mouvement « 🔒 stock avant → après », stock, puis 🔒 levé. Une coupure se termine donc au renvoi, sans rien retirer deux fois.
+  const dejaSorti = {}, idSession = String(session.id || '').trim();
+  const shMvt = sb_ongletOuCree_(SB.ONGLET_MOUVEMENTS, SB.ENTETES_MOUVEMENTS), cMvt = sb_assurerColonnes_(shMvt, SB.ENTETES_MOUVEMENTS);
+  const posStock = i => shProd.getRange(i + 1, colStock + 1);
+  if (idSession && shMvt.getLastRow() > 1) {
+    const g = (r, n) => r[cMvt[n] - 1];
+    shMvt.getDataRange().getValues().forEach((r, n) => {
+      if (!n || String(g(r, 'reference')).trim() !== idSession) return;
+      const t = String(g(r, 'type')).trim(), champ = t === 'VENTE_COMPTOIR' ? 'vendu' : t === 'OFFERT_CAISSE' ? 'offert' : '';
+      const parRef = idxParSlug['ref:' + String(g(r, 'ref_boutique') || '').trim()], i = parRef !== undefined ? parRef : idxParSlug[slugify(g(r, 'produit'))];
+      if (!champ || i === undefined) return;
+      const m = /^🔒 stock (-?\d+) → (-?\d+)/.exec(String(g(r, 'commentaire')));
+      if (m) {
+        const cur = Number(prodData[i][colStock]) || 0;
+        if (cur === Number(m[1])) { posStock(i).setValue(Number(m[2])); prodData[i][colStock] = Number(m[2]); }
+        else if (cur !== Number(m[2])) logDiag('doPost', 'ERROR', `${g(r, 'produit')} : envoi coupé puis stock modifié (${m[1]} → ${cur}). À recompter.`);
+        shMvt.getRange(n + 1, cMvt.commentaire).setValue('synchro tablette (reprise après coupure)');
+      }
+      (dejaSorti[i] = dejaSorti[i] || { vendu: 0, offert: 0 })[champ] -= Number(g(r, 'quantite')) || 0;
+    });
+  }
+  const sortir = (i, type, q, texte) => {
+    if (!q) return;
+    const avant = Number(prodData[i][colStock]) || 0, apres = avant - q, cout = Number(prodData[i][COL_PROD.COUT]) || 0;
+    sb_mouvement_({ type: type, ref_boutique: cProd.ref_boutique ? String(prodData[i][cProd.ref_boutique - 1] || '') : '', produit: String(prodData[i][COL_PROD.NOM]),
+      point: boutiqueId, quantite: -q, cout_unitaire: cout, valeur: -q * cout, match: matchLabel, reference: session.id || '', commentaire: `🔒 stock ${avant} → ${apres}` });
+    const ligne = shMvt.getLastRow();
+    SpreadsheetApp.flush();
+    posStock(i).setValue(apres); prodData[i][colStock] = apres;
+    shMvt.getRange(ligne, cMvt.commentaire).setValue(texte);
+  };
+  const rattrape = [], recente = dMatch >= new Date(2026, 11, 24);   // avant : sessions jamais complétées en automatique
   let nbStocksMaj = 0;
   const inconnus = [];
   const ecarts = [];
+  // une ligne par article, même si la tablette l'a envoyé tantôt avec sa référence, tantôt sans
+  const parArticle = {};
   Object.keys(sorties).forEach(k => {
     const s = sorties[k];
     let i = idxParSlug[k];
     if (i === undefined && k.indexOf('ref:') === 0) i = idxParSlug[slugify(s.nom)];   // réf. inconnue : repli sur le nom
-    if (i === undefined) { inconnus.push(s.nom); return; }
-    const apres = (Number(prodData[i][colStock]) || 0) - s.vendu - s.offert;
-    shProd.getRange(i + 1, colStock + 1).setValue(apres);
-    prodData[i][colStock] = apres;
+    if (i === undefined) { if (s.neuf) inconnus.push(s.nom); return; }
+    const o = parArticle[i] = parArticle[i] || { nom: s.nom, vendu: 0, offert: 0, neuf: 0 };
+    o.vendu += s.vendu; o.offert += s.offert; o.neuf += s.neuf;
+  });
+  if (rouvert) Object.keys(dejaSorti).forEach(i => { parArticle[i] = parArticle[i] || { nom: String(prodData[i][COL_PROD.NOM]), vendu: 0, offert: 0, neuf: 0 }; });
+  Object.keys(parArticle).forEach(i => {
+    i = Number(i);
+    const s = parArticle[i], dj = dejaSorti[i] || { vendu: 0, offert: 0 }, mini = rouvert ? -Infinity : 0;
+    const reste = { vendu: Math.max(mini, s.vendu - dj.vendu), offert: Math.max(mini, s.offert - dj.offert) }, total = reste.vendu + reste.offert;
+    if (!reste.vendu && !reste.offert) return;
+    if (!recente && total > s.neuf) {
+      logDiag('doPost', 'WARN', `${s.nom} : ${total - s.neuf} pièce(s) déjà notées mais pas sorties du stock (match du ${dateKey(dMatch)}) : à vérifier à la main.`);
+      if (!s.neuf) return;
+      reste.vendu = s.vendu ? Math.min(reste.vendu, s.neuf) : 0; reste.offert = s.neuf - reste.vendu;
+    } else if (total !== s.neuf) rattrape.push(`${s.nom} ×${total - s.neuf}`);
+    sortir(i, 'VENTE_COMPTOIR', reste.vendu, reste.vendu < 0 ? 'vente retirée sur la tablette (match rouvert)' : 'synchro tablette');
+    sortir(i, 'OFFERT_CAISSE', reste.offert, reste.offert < 0 ? 'offert retiré sur la tablette (match rouvert)' : 'offert saisi en caisse');
     nbStocksMaj++;
-
-    if (typeof sb_mouvement_ === 'function') {
-      const cout = Number(prodData[i][COL_PROD.COUT]) || 0;
-      const ref  = cProd.ref_boutique ? String(prodData[i][cProd.ref_boutique - 1] || '') : '';
-      const nom  = String(prodData[i][COL_PROD.NOM]);
-      if (s.vendu) sb_mouvement_({ type: 'VENTE_COMPTOIR', ref_boutique: ref, produit: nom, point: boutiqueId, quantite: -s.vendu,
-        cout_unitaire: cout, valeur: -s.vendu * cout, match: matchLabel, reference: session.id || '', commentaire: 'synchro tablette' });
-      if (s.offert) sb_mouvement_({ type: 'OFFERT_CAISSE', ref_boutique: ref, produit: nom, point: boutiqueId, quantite: -s.offert,
-        cout_unitaire: cout, valeur: -s.offert * cout, match: matchLabel, reference: session.id || '', commentaire: 'offert saisi en caisse' });
-    }
-    const ka = slugify(s.nom);
+    const ka = slugify(s.nom), apres = prodData[i][colStock];
     if (ka in attendu && attendu[ka] !== apres) ecarts.push(`${s.nom} : tablette ${attendu[ka]} / calculé ${apres}`);
   });
+  if (rattrape.length) logDiag('doPost', 'WARN', `Renvoi : stock remis d'accord avec la tablette pour ${rattrape.join(', ')}`);
   if (inconnus.length) logDiag('doPost', 'WARN', `Produits inconnus dans 03_PRODUITS (stock non mis à jour) : ${inconnus.join(', ')}`);
   if (ecarts.length) logDiag('doPost', 'WARN', `Écarts de stock ${boutiqueId} (ventes web / dotations pendant le match ?) : ${ecarts.join(' · ')}`);
 
@@ -523,6 +575,39 @@ function importSessionDepuisTablet(payload) {
     match:           matchLabel,
     date:            dateMatch,
   };
+}
+
+/** Match rouvert puis renvoyé : retire de 01_VENTES, 26_VENTES_TPE et 21_LIGNES_LIVE les ventes de la session absentes du nouvel envoi. Le stock suit dans l'import. */
+function retirerVentesAbsentes_(session, ventes, boutiqueId) {
+  const debut = String(session.id) + '_', gardees = {};
+  ventes.forEach(v => { gardees[debut + (v.id || slugify(v.produit_nom) + '_' + v.timestamp)] = 1; });
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), retirees = [];
+  const nettoyer = (sh, col, garderTrace) => {
+    if (!sh || sh.getLastRow() < 2) return;
+    const d = sh.getDataRange().getValues();
+    for (let i = d.length - 1; i >= 1; i--) {
+      const cle = String(d[i][col]).trim();
+      if (cle.indexOf(debut) !== 0 || gardees[cle]) continue;
+      if (garderTrace) retirees.push(d[i]);
+      sh.deleteRow(i + 1);
+    }
+  };
+  nettoyer(getSheet(SHEET.VENTES), COL_VENTE.COMMANDE, true);
+  nettoyer(ss.getSheetByName('26_VENTES_TPE'), 0, false);
+  if (!retirees.length) return;
+  const live = ss.getSheetByName('21_LIGNES_LIVE');   // reçues en direct pendant le match : même heure, même article, même quantité
+  if (live && live.getLastRow() > 1) {
+    const d = live.getDataRange().getValues(), h = d[0].map(x => String(x).trim()), g = (r, n) => r[h.indexOf(n)];
+    retirees.forEach(v => {
+      const t = toDate(v[COL_VENTE.DATE]);
+      for (let i = d.length - 1; i >= 1; i--) {
+        const l = toDate(g(d[i], 'Horodatage'));
+        if (!l || !t || Math.abs(l - t) > 2000 || String(g(d[i], 'Boutique')).trim() !== boutiqueId || slugify(g(d[i], 'Produit')) !== slugify(v[COL_VENTE.PRODUIT]) || Number(g(d[i], 'Qté')) !== Number(v[COL_VENTE.QUANTITE])) continue;
+        live.deleteRow(i + 1); d.splice(i, 1); return;
+      }
+    });
+  }
+  logDiag('doPost', 'WARN', `Match rouvert (${session.match_label}) : ${retirees.length} vente(s) retirée(s) : ${retirees.map(v => v[COL_VENTE.PRODUIT] + ' ×' + v[COL_VENTE.QUANTITE] + ' ' + v[COL_VENTE.CA] + ' €').join(' · ')}`);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1144,6 +1229,52 @@ function importerAbonnesTickie() {
   return msg;
 }
 
+// ── Demi-abonnés (16/12/2026) : billets VALID de l'événement demi-abonnement (Retraits_Billets.gs, RETRAITS_CFG.DEMI) ──
+// Source « tickie-demi » : reconstruites à chaque lecture Tickie (preparerRetraitsBillets, toutes les heures les
+// jours de match), conservées par importerAbonnesTickie (qui ne remplace que la source « tickie ») et par
+// importerBilletsPartenaires. Formule = nom du billet (ticketName). Ouvre la remise −10 % abonné, hors connexion.
+const SOURCE_DEMI_ABONNES = 'tickie-demi';
+
+/** billets = tickets Tickie déjà filtrés (VALID, bons types). Remplace toutes les lignes « tickie-demi ». */
+function majAbonnesDemi_(billets) {
+  const shAbo = initialiserOngletAbonnes_();
+  const maintenant = new Date();
+  const existant = shAbo.getLastRow() > 1 ? shAbo.getRange(2, 1, shAbo.getLastRow() - 1, ENTETES_ABONNES.length).getValues() : [];
+  const gardees = existant.filter(r => String(r[0]).trim() && String(r[5]).trim().toLowerCase() !== SOURCE_DEMI_ABONNES);
+  const connus = new Set(gardees.map(r => String(r[0]).trim()));
+  const nouvelles = [];
+  (billets || []).forEach(b => {
+    const code = String(b.barcode || '').trim();
+    if (!code || connus.has(code)) return;
+    connus.add(code);
+    const nc = String(b.name || '').trim().split(/\s+/).filter(String);
+    nouvelles.push([code, String(b.firstname || b.prename || nc[0] || '').trim(), String(b.lastname || nc.slice(1).join(' ') || '').trim(),
+      String(b.email || '').trim().toLowerCase(), String(b.ticketName || 'Demi-abonnement').trim(), SOURCE_DEMI_ABONNES, true,
+      SAISON_ABONNEMENTS, maintenant]);
+  });
+  const toutes = gardees.concat(nouvelles);
+  if (shAbo.getLastRow() > 1) shAbo.getRange(2, 1, shAbo.getLastRow() - 1, ENTETES_ABONNES.length).clearContent();
+  if (toutes.length) {
+    shAbo.getRange(2, 1, toutes.length, ENTETES_ABONNES.length).setValues(toutes);
+    shAbo.getRange(2, 1, toutes.length, 1).setNumberFormat('@');
+  }
+  return nouvelles.length;
+}
+
+/** Menu : relit tout de suite les demi-abonnés dans Tickie (sinon fait par la mise à jour des retraits). */
+function importerDemiAbonnesMenu() {
+  try {
+    if (typeof retraitsLireBilletsDemi_ !== 'function') throw new Error('Retraits_Billets.gs pas à jour dans le projet Apps Script.');
+    const d = retraitsLireBilletsDemi_();
+    if (!d.ok) throw new Error(d.erreur);
+    const n = majAbonnesDemi_(d.billets);
+    logDiag('importerDemiAbonnes', 'INFO', n + ' demi-abonné(s) dans 16_ABONNES.');
+    SpreadsheetApp.getActiveSpreadsheet().toast(n + ' demi-abonné(s) à jour. Rechargez les tablettes.', '✅ Demi-abonnés', 8);
+  } catch (e) {
+    SpreadsheetApp.getUi().alert('Import demi-abonnés impossible', e.message, SpreadsheetApp.getUi().ButtonSet.OK);
+  }
+}
+
 function importerAbonnesMenu() {
   try {
     SpreadsheetApp.getActiveSpreadsheet().toast(importerAbonnesTickie() + ' Rechargez les tablettes.', '✅ Abonnés', 8);
@@ -1255,6 +1386,7 @@ function onOpen() {
     .addItem('Import Pennylane Achats',         'importPennylaneAchats')
     .addItem('Import Boutique en ligne',        'importBoutiqueLigne')
     .addItem('🎫 Importer les abonnés (export Tickie)', 'importerAbonnesMenu')
+    .addItem('🧣 Mettre à jour les demi-abonnés (Tickie)', 'importerDemiAbonnesMenu')
     .addItem('🤝 Importer les billets partenaires (CROUS)', 'importerBilletsPartenairesMenu')
     .addSeparator()
     .addItem('--- Analyses ---',                'menuTitre3')

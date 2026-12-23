@@ -241,9 +241,18 @@ function enregistrerReception(p) {
     if (lignes.length && !(prixAchat > 0)) throw new Error('Indiquez le prix d\'achat unitaire HT.');
 
     const P = sb_lireProduits_();
+    // 23/12/2026 : même facture + même référence + même quantité déjà entrées = refus (pas de double réception)
+    const fac = sb_norm_(p.reference), shM = SpreadsheetApp.getActive().getSheetByName(SB.ONGLET_MOUVEMENTS);
+    if (fac && !p.deuxieme && shM && shM.getLastRow() > 1) {
+      const m = shM.getDataRange().getValues(), k = n => m[0].indexOf(n);
+      const deja = lignes.filter(l => m.some(r => r[k('type')] === 'ENTREE_ACHAT' && sb_norm_(r[k('reference')]) === fac &&
+        String(r[k('ref_boutique')]).trim() === l.ref && Number(r[k('quantite')]) === l.q)).map(l => l.ref + ' × ' + l.q);
+      if (deja.length) throw new Error('facture ' + p.reference + ' déjà entrée au dépôt pour ' + deja.join(', ') + ' (si c\'est vraiment une 2e livraison, écris « 2e livraison » dans la colonne Commande)');
+    }
     let achats = null;
     try { achats = sb_onglet_(SB.ONGLETS.ACHATS); } catch (e) { achats = null; }
     const ca = achats ? sb_cols_(achats) : {};
+    const F = fac && lignes.length ? sb_controleFacture_(achats, ca, p.reference, lignes, prixAchat, p.deuxieme) : null;
     let total = 0;
 
     lignes.forEach(l => {
@@ -259,7 +268,7 @@ function enregistrerReception(p) {
       if (achats) {
         const ligneA = new Array(achats.getLastColumn()).fill('');
         const set = (k, v) => { if (ca[k]) ligneA[ca[k] - 1] = v; };
-        set('date', new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit);
+        set('date', (F && F.date) || new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit);
         set('categorie', x.categorie); set('quantite', l.q); set('cout_unitaire', prixAchat);
         set('cout_total', Math.round(l.q * prixAchat * 100) / 100); set('compte_pennylane', SB.COMPTE_ACHATS);
         set('reference_pennylane', p.reference || ''); set('ref_boutique', x.ref); set('point_reception', 'Réserve');
@@ -276,6 +285,70 @@ function enregistrerReception(p) {
     return (total ? total + ' article(s) entré(s) en réserve' : 'Aucune entrée') +
            (nouveauPV !== null ? ' · prix de vente TTC ' + p.modele + ' : ' + nouveauPV + ' €' : '') + '.';
   });
+}
+
+/**
+ * 23/12/2026 — Facture de pièces DÉJÀ en stock (entrées par comptage) : enregistre l'achat et le vrai prix, sans bouger les quantités.
+ * p : { id (unique par ligne de commande), lignes: [{ ref, q }], prix_achat, reference, fournisseur, date }
+ * Coût = moyenne pondérée des achats enregistrés pour la référence (le coût provisoire n'entre pas dans le calcul).
+ * Trace : 02_ACHATS (« Régularisation, sans entrée ») et 11_MOUVEMENTS_STOCK (REGUL_ACHAT, quantité 0, valeur = effet sur la valeur du stock).
+ */
+function enregistrerRegularisation(p) {
+  return sb_avecVerrou_(() => {
+    const prix = sb_num_(p.prix_achat), fac = String(p.reference || '').trim(), id = String(p.id || '').trim();
+    const lignes = (p.lignes || []).map(l => ({ ref: l.ref, q: Math.round(sb_num_(l.q)) })).filter(l => l.q > 0);
+    if (!(prix > 0)) throw new Error('prix d\'achat HT obligatoire');
+    if (!fac || !id || !lignes.length) throw new Error('facture, commande et quantités obligatoires');
+    const P = sb_lireProduits_(), sh = sb_onglet_(SB.ONGLETS.ACHATS), c = sb_assurerColonnes_(sh, ['id_ligne']);
+    lignes.forEach(l => sb_trouverRef_(P, l.ref));
+    const n = sh.getLastRow() - 1, A = n > 0 ? sh.getRange(2, 1, n, sh.getLastColumn()).getValues() : [], g = (r, k) => (c[k] ? r[c[k] - 1] : '');
+    // reprise après une panne : la ligne de 02_ACHATS est écrite en dernier, une taille qui l'a déjà est sautée
+    const faites = {}; A.forEach(r => { if (String(g(r, 'id_ligne')).trim() === id) faites[String(g(r, 'ref_boutique')).trim()] = 1; });
+    const reste = lignes.filter(l => !faites[l.ref]);
+    if (!reste.length) throw new Error('facture déjà enregistrée pour cette ligne');
+    const F = sb_controleFacture_(sh, c, fac, reste, prix, false, true);
+    const total = Math.round(lignes.reduce((s, l) => s + l.q * prix, 0) * 100) / 100;
+    reste.forEach(l => {
+      const x = sb_trouverRef_(P, l.ref);
+      SB_ECRITURES_++;
+      const row = new Array(sh.getLastColumn()).fill(''), set = (k, v) => { if (c[k]) row[c[k] - 1] = v; };
+      set('date', (F && F.date) || p.date || new Date()); set('fournisseur', p.fournisseur || ''); set('produit', x.produit); set('categorie', x.categorie);
+      set('quantite', l.q); set('cout_unitaire', prix); set('cout_total', Math.round(l.q * prix * 100) / 100); set('compte_pennylane', SB.COMPTE_ACHATS);
+      set('reference_pennylane', fac); set('ref_boutique', x.ref); set('point_reception', 'Régularisation, sans entrée'); set('id_ligne', id);
+      let q = l.q, v = l.q * prix;
+      A.filter(r => String(g(r, 'ref_boutique')).trim() === x.ref).forEach(r => { q += sb_num_(g(r, 'quantite')); v += sb_num_(g(r, 'cout_total')); });
+      const avant = x.cout, apres = Math.round(v / q * 100) / 100, stock = Math.max(0, x.R + x.B1 + x.B2);
+      sb_set_(P, x, 'cout', apres);
+      sb_mouvement_({ type: 'REGUL_ACHAT', ref_boutique: x.ref, produit: x.produit, point: 'R', quantite: 0, cout_unitaire: apres,
+        valeur: Math.round(stock * (apres - avant) * 100) / 100, reference: fac, commentaire: 'Facture de pièces déjà en stock : ' + l.q + ' à ' + prix + ' € HT (coût ' + avant + ' → ' + apres + ')' });
+      sh.appendRow(row);
+    });
+    rafraichirSynthese_();
+    return lignes.reduce((s, l) => s + l.q, 0) + ' pièces, ' + total.toFixed(2).replace('.', ',') + ' € HT';
+  });
+}
+
+/** Une facture ne se compte qu'une fois : même taille, même quantité et même prix déjà notés, ou total au-dessus de la facture = refus.
+ *  Deux lignes 🧾 différentes peuvent partager la même facture : elles ont chacune leur id_ligne. */
+function sb_controleFacture_(achats, c, fac, lignes, prix, deuxieme, regul) {
+  const F = sb_factureDrive_(fac), n = achats ? achats.getLastRow() - 1 : 0, g = (r, k) => (c[k] ? r[c[k] - 1] : '');
+  const A = n > 0 ? achats.getRange(2, 1, n, achats.getLastColumn()).getValues().filter(r => sb_norm_(g(r, 'reference_pennylane')) === sb_norm_(fac)) : [];
+  const deux = deuxieme ? [] : lignes.filter(l => A.some(r => !(regul && String(g(r, 'id_ligne')).trim()) && String(g(r, 'ref_boutique')).trim() === l.ref && sb_num_(g(r, 'quantite')) === l.q && Math.abs(sb_num_(g(r, 'cout_unitaire')) - prix) < 0.005));
+  if (deux.length) throw new Error('facture ' + fac + ' déjà notée pour ' + deux.map(l => l.ref + ' × ' + l.q).join(', '));
+  if (F && F.ht > 0) {
+    const deja = A.reduce((s, r) => s + sb_num_(g(r, 'cout_total')), 0), total = lignes.reduce((s, l) => s + l.q * prix, 0);
+    if (deja + total > F.ht + 1) throw new Error('le total dépasserait la facture (' + (deja + total).toFixed(2) + ' € HT pour une facture de ' + F.ht.toFixed(2) + ' € HT)');
+  }
+  return F;
+}
+
+/** Facture du dossier Drive (17_FACTURES) : { ht, date } ou null. */
+function sb_factureDrive_(num) {
+  const sh = SpreadsheetApp.getActive().getSheetByName('17_FACTURES');
+  if (!sh || sh.getLastRow() < 2) return null;
+  const v = sh.getDataRange().getValues(), h = v[0].map(x => String(x).trim()), k = n => h.indexOf(n);
+  const r = v.slice(1).find(x => sb_norm_(x[k('n° facture')]) && sb_norm_(x[k('n° facture')]) === sb_norm_(num));
+  return r ? { ht: sb_num_(r[k('montant HT')]), date: r[k('date facture')] instanceof Date ? r[k('date facture')] : null } : null;
 }
 
 /** Répartition de la réserve vers les stands : quantités par taille pour Grand Public et VIP. */
@@ -407,6 +480,13 @@ function enregistrerInventaire(p) {
     rafraichirSynthese_();
     return ecarts.length ? ecarts.length + ' écart(s) corrigé(s) : ' + ecarts.join(' · ') : 'Inventaire conforme, aucun écart.';
   });
+}
+
+/** Inventaire du panneau latéral : mêmes gardes que COMPTAGE. */
+function sb_inventairePanneau(p) {
+  const m = fb_refusNonSync_(fb_donnees_()); if (m) throw new Error(m);
+  cm_gardeComptage_();
+  return enregistrerInventaire(p);
 }
 
 /** Retrait au comptoir d'un article acheté en ligne (le stock a déjà été sorti à la vente). */
@@ -618,6 +698,11 @@ function rafraichirSynthese_() {
 
 /* ================================ OUTILS ==================================== */
 
+/** 23/12/2026 (Clément) : le fichier boutique remplace l'Inventaire ; plus rien n'écrit dans le stock depuis l'Inventaire. */
+function sb_refusInventaire_() {
+  throw new Error('Bloqué depuis le 23/12/2026 : le stock ne s\'écrit plus depuis l\'Inventaire. Compter dans l\'onglet COMPTAGE du fichier boutique.');
+}
+
 // 25/11/2026 : verrou ré-entrant. Une fonction déjà sous le verrou (doPost des tablettes, ou un autre sb_avecVerrou_)
 // qui appelle sb_avecVerrou_ ne le reprend pas et, surtout, ne le RELÂCHE pas en sortant : sinon la suite du
 // traitement tournait sans verrou (écritures concurrentes possibles avec une tablette).
@@ -627,7 +712,7 @@ function sb_avecVerrou_(fn) {
   const lock = LockService.getScriptLock();   // même verrou que le doPost des tablettes
   lock.waitLock(20000);
   SB_VERROU_PROFONDEUR_++;
-  try { return fn(); } finally { SB_VERROU_PROFONDEUR_--; lock.releaseLock(); }
+  try { return fn(); } finally { try { SpreadsheetApp.flush(); } catch (e) { /* rien */ } SB_VERROU_PROFONDEUR_--; lock.releaseLock(); }
 }
 
 function sb_onglet_(cle) {
@@ -705,7 +790,9 @@ function sb_trouverRef_(P, ref) {
   return x;
 }
 
+var SB_ECRITURES_ = 0;
 function sb_set_(P, x, champ, val) {
+  SB_ECRITURES_++;
   if (!P.c[champ]) throw new Error('Colonne « ' + champ + ' » absente de 03_PRODUITS.');
   P.sh.getRange(x.ligne, P.c[champ]).setValue(val);
   const alias = { stock_R: 'R', stock_B1: 'B1', stock_B2: 'B2', ref_boutique: 'ref' };

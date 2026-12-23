@@ -77,7 +77,7 @@ const hm = caisse.filter(j => j.boutique === 'Hors match');
 check(hm.length === 2 && hm.every(j => j.match === 'Hors match' && j.type === 'Vente hors match') && som(hm) === 190,
       'Hors match : 12 écharpes Groupama (180 €) + vente Gestion « Soirée partenaires » B2 (10 €) — une occasion libre n\'est pas un match');
 
-console.log('3. Bilan par match (4_TOP_VENTES) et contrôle de caisse');
+console.log('3. Bilan par match (TOP VENTES) et contrôle de caisse');
 const bil = m => D.matchs.find(x => x.match === m).bilan;
 check(bil("Spacer's vs Plessis").VIP === 53 && bil("Spacer's vs Plessis").GP === 8, 'bilan Plessis : CA VIP 53 €, CA GP 8 €');
 check(bil("Spacer's vs Narbonne").VIP === 105 && bil("Spacer's vs Narbonne").autre === 62 && bil("Spacer's vs Narbonne").GP === 28.5, 'bilan Narbonne : VIP 105 €, autre 62 € (facture LEAD), GP 28,50 €');
@@ -87,8 +87,10 @@ const sommeBilan = Math.round(D.matchs.reduce((s, m) => s + m.bilan.GP + m.bilan
 check(sommeBilan === totalSaison && totalSaison === Math.round((28.5 + 31.5 + 10 + 8 + 15 + 14.25 + 10 + 525) * 100) / 100,
       'somme des « CA total » du bilan (' + sommeBilan + ' €) = CA caisse saison du journal (' + totalSaison + ' €)');
 const pl = D.matchs.find(x => x.match === "Spacer's vs Plessis");
-check(pl.VIP.ca === 0 && pl.GP.ca === 8 && D.matchs.find(x => x.match === "Spacer's vs Tours").VIP.ca === 15,
-      'contrôle de caisse (5_APRES_MATCH) : tablettes seulement — Plessis VIP 0 € (reprise hors caisse), Tours VIP 15 €');
+console.log(JSON.stringify(pl.VIP), JSON.stringify(pl.GP), JSON.stringify(pl.bilan));
+check(pl.VIP.ca === pl.bilan.VIP && pl.VIP.main === pl.bilan.VIP && fb2(pl.VIP.cb + pl.VIP.esp + pl.VIP.doute) === fb2(pl.VIP.ca) && pl.GP.ca === 8 && D.matchs.find(x => x.match === "Spacer's vs Tours").VIP.ca === 15,
+      'contrôle de caisse (CAISSE) : ventes notées à la main au stand comprises, « à confirmer » à part');
+function fb2(v) { return Math.round(v * 100) / 100; }
 check(D.dernierMatch === "Spacer's vs Tours" && Object.keys(D.nonSync).length === 0, 'dernier match (Tours) et rapprochement 21_LIGNES_LIVE inchangés par la reprise');
 const top = D.top.find(t => t.article === 'Écharpe');
 check(top.vip === 1 + 1 + 2 && top.gp === 3, 'top ventes écharpe : VIP 4 (1 tablette + 3 reprises), GP 3');
@@ -96,7 +98,7 @@ check(top.vip === 1 + 1 + 2 && top.gp === 3, 'top ventes écharpe : VIP 4 (1 tab
 console.log('4. Fichier : onglets écrits');
 run('installerFichierBoutique()');
 const F = T.fichiers[T.props.FICHIER_BOUTIQUE_ID];
-const Jn = F.getSheetByName('3_JOURNAL_VENTES'), Tp = F.getSheetByName('4_TOP_VENTES');
+const Jn = F.getSheetByName('3_JOURNAL_VENTES'), Tp = F.getSheetByName('TOP VENTES');
 const nJ = Jn.getLastRow() - 5;
 const fmt = d => run('sb_fmt_')(d, 'dd/MM/yyyy HH:mm');
 check(nJ === J.length && Array.from({ length: nJ }, (_, i) => Jn.get(6 + i, 1)).every(v => v instanceof Date && /^\d{2}\/\d{2}\/2026 \d{2}:\d{2}$/.test(fmt(v))),
@@ -104,12 +106,12 @@ check(nJ === J.length && Array.from({ length: nJ }, (_, i) => Jn.get(6 + i, 1)).
 const lP = Array.from({ length: nJ }, (_, i) => 6 + i).filter(r => Jn.get(r, 2) === "Spacer's vs Plessis" && Jn.get(r, 3) === 'VIP');
 check(lP.length === 5 && lP.every(r => fmt(Jn.get(r, 1)) === '07/11/2026 20:00'), 'journal : 5 lignes Plessis en Boutique « VIP », datées 07/11/2026 20:00');
 const caTxt = /CA caisse saison ([\d,]+) €/.exec(Jn.get(3, 1))[1];
-check(Tp.get(5, 10) === 'Match' && Tp.get(5, 13) === 'CA autre' && Tp.get(5, 14) === 'CA total' && Tp.get(5, 15) === 'Articles', '4_TOP_VENTES : bilan J–O (Match, CA GP, CA VIP, CA autre, CA total, Articles)');
+check(Tp.get(5, 10) === 'Match' && Tp.get(5, 13) === 'CA autre' && Tp.get(5, 14) === 'CA total' && Tp.get(5, 15) === 'Articles', 'TOP VENTES : bilan J–O (Match, CA GP, CA VIP, CA autre, CA total, Articles)');
 const lignesM = []; for (let r = 6; Tp.get(r, 10) !== ''; r++) lignesM.push(Tp.row(r, 15).slice(9));
 const lm = m => lignesM.find(l => l[0] === m);
 check(lm("Spacer's vs Plessis")[2] === 53 && lm("Spacer's vs Narbonne")[2] === 105 && lm("Spacer's vs Sète")[2] === 105 && lm("Spacer's vs Cannes")[2] === 20,
-      '4_TOP_VENTES : CA VIP 53 / 105 / 105 / 20 € (Plessis, Narbonne, Sète, Cannes) au lieu de 0');
-check(lm('Hors match')[4] === 190 && lm('Hors match')[3] === 190, '4_TOP_VENTES : ligne « Hors match » à 190 € (et non 0)');
+      'TOP VENTES : CA VIP 53 / 105 / 105 / 20 € (Plessis, Narbonne, Sète, Cannes) au lieu de 0');
+check(lm('Hors match')[4] === 190 && lm('Hors match')[3] === 190, 'TOP VENTES : ligne « Hors match » à 190 € (et non 0)');
 const totBilan = Math.round(lignesM.reduce((s, l) => s + l[4], 0) * 100) / 100;
-check(totBilan.toFixed(2).replace('.', ',') === caTxt, '4_TOP_VENTES : somme des CA total ' + totBilan + ' € = « CA caisse saison » en tête du journal (' + caTxt + ' €)');
+check(totBilan.toFixed(2).replace('.', ',') === caTxt, 'TOP VENTES : somme des CA total ' + totBilan + ' € = « CA caisse saison » en tête du journal (' + caTxt + ' €)');
 console.log(ok + ' contrôles OK');

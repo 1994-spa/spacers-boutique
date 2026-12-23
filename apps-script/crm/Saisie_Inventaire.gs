@@ -58,6 +58,7 @@ const SI = {
 /* =============================== INSTALLATION =============================== */
 
 function installerSaisieInventaire() {
+  sb_refusInventaire_();
   const id = si_idInventaire_();
   const inv = SpreadsheetApp.openById(id);
   ScriptApp.getProjectTriggers().forEach(t => {
@@ -113,6 +114,9 @@ function si_surModification(e) {
   } else if (nom === SI.APRES && a1 === 'H4' && coche) {
     sh.getRange('A6').setValue('⏳ Contrôle reçu : enregistrement dans 1 à 2 minutes.');
     si_programmer_();
+  } else if (nom === VV.TAB && a1 === 'H4' && coche) {            // ← AJOUT : ventes VIP (Ventes_VIP.gs)
+    sh.getRange('A5').setValue('⏳ Envoi reçu : enregistrement dans 1 à 2 minutes.');
+    si_programmer_();
   }
 }
 
@@ -162,6 +166,14 @@ function si_traiterDemandes_(inv) {
     shA.getRange('H4').setValue(false);
     si_construireApres_(inv, String(shA.getRange('B4').getValue()).trim());
     shA.getRange('A6').setValue(msg);
+  }
+  // ← AJOUT : ventes VIP / hors tablette (Ventes_VIP.gs)
+  const shV = inv.getSheetByName(VV.TAB);
+  if (shV && shV.getRange('H4').getValue() === true) {
+    let msg;
+    try { msg = vv_traiter_(inv); } catch (err) { msg = '❌ ' + err.message; }
+    shV.getRange('H4').setValue(false);
+    shV.getRange('A5').setValue(msg);
   }
 }
 
@@ -329,6 +341,7 @@ function si_construirePreparation_(inv) {
 
 /** Applique les saisies jaunes au CRM. Chaque ligne est contrôlée avant d'être appliquée. */
 function si_validerPreparation_(inv, sh) {
+  sb_refusInventaire_();
   const auteur = String(sh.getRange('B4').getValue()).trim();
   if (!auteur) throw new Error('Indiquez votre nom en B4, puis cochez à nouveau « Valider ».');
   const fournisseur = String(sh.getRange('E4').getValue()).trim();
@@ -468,6 +481,7 @@ function si_entetePrepMatch_(sh) {
  * Sinon → J4 suit le match des tablettes (qui passe tout seul au match suivant une fois le précédent joué).
  */
 function si_synchroMatch_(sh) {
+  return;   // 23/12 : le match des tablettes ne se choisit plus depuis l'Inventaire
   si_entetePrepMatch_(sh);   // liste déroulante à jour AVANT toute écriture en J4 (sinon Google refuse la valeur)
   const cal = si_calendrier_();
   if (!cal.length) { sh.getRange('J4').setValue('(calendrier pas encore reçu du pilotage)'); return; }
@@ -740,6 +754,7 @@ function si_resetBoutiques_(shP) {
 
 /** Enregistre le contrôle : écarts de stock → CRM, caisse → 25_CONTROLES_CAISSE, rapport par mail. */
 function si_validerControle_(inv, sh) {
+  sb_refusInventaire_();
   const match = String(sh.getRange('B4').getValue()).trim();
   const auteur = String(sh.getRange('E4').getValue()).trim();
   if (!match) throw new Error('Choisissez le match en B4.');
