@@ -90,6 +90,7 @@ function bs_basculer() {
     if (btq) {
       btq.getRange('A1').setValue('COMPTAGE — compter le stock et remplir les boutiques');
       FB.BTQ_LARGEURS.forEach((w, i) => btq.setColumnWidth(i + 1, w));
+      try { btq.getRowGroup(2, 1).expand(); } catch (e) { /* pas de groupe */ }   // mode d'emploi visible
     }
     const top = ss.getSheetByName(FB.T.TOP), apr = ss.getSheetByName(FB.T.APR);
     if (top) top.getRange('A1').setValue('TOP VENTES — saison 2026-2027');
@@ -383,8 +384,10 @@ function dy_formeCommandes_(sh) {
   sh.getRange(DY.CDE_HDR, 1, 1, nbC).setValues([cols]);
   DY.CDE_LARGEURS.forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.setColumnWidths(cT, DY.TAILLES.length, 34);
-  [45, 70, 95, 70, 62, 360].forEach((w, i) => sh.setColumnWidth(cTot + i, w));
+  [45, 70, 95, 70, 62, 760].forEach((w, i) => sh.setColumnWidth(cTot + i, w));
   sh.setRowHeight(DY.CDE_HDR, 42);
+  sh.setRowHeightsForced(DY.CDE_HDR + 1, DY.CDE_LIGNES, 24);
+  sh.getRange(DY.CDE_HDR + 1, 1, DY.CDE_LIGNES, nbC).setVerticalAlignment('middle');
   sh.setHiddenGridlines(true);
 }
 

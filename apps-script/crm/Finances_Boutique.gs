@@ -13,7 +13,7 @@
  */
 const FI = {
   ONGLET: 'FINANCES', OBJECTIF: 1000, NB: 11,
-  LARGEURS: [330, 92, 88, 92, 98, 92, 98, 98, 98, 70, 120]
+  LARGEURS: [345, 92, 88, 92, 98, 92, 98, 98, 98, 70, 120]
 };
 
 /** Calculs purs (testables). e = { achats, factures, clotures, commandes: [{ commande, produit, q, statut, facture }] } */
@@ -105,24 +105,24 @@ function fi_construire_(ss, D) {
   const cle = (a, b, f) => mets([a, b], { m: { 1: f }, g: 'bold' });
   cle('Ventes de la saison, hors site (TTC)', S(tout, 'total'), eur);
   cle('Moyenne par match (TTC), objectif ' + FI.OBJECTIF + ' €', nM ? Math.round(caM / nM * 100) / 100 : 0, eur);
-  cle('Marge (HT), provisoire tant que des factures manquent', marge, eur);
+  cle('Marge (HT), provisoire : factures manquantes', marge, eur);
   cle('Taux de marge', caCout ? marge / caCout : '', pct);
   cle('Valeur du stock au prix d\'achat (HT)', val, eur);
 
   titre('À RÉGLER');
   tete(['Quoi', 'Combien', 'Où']);
   const reg = (a, b, f, c) => mets([a, b, c], { bg: '#fde2e1', m: { 1: f } });
-  F.clotures.filter(c => c.etat !== '✅ juste').forEach(c => reg((c.ecart === '' ? 'Caisse pas comptée' : 'Écart de caisse') + ' : ' + c.match.replace(/^Spacer's vs /, '') + ', ' + c.boutique + ', ' + c.type, c.ecart === '' ? c.tablette : c.ecart, eur, 'Ticket de fin du terminal, puis onglet ' + FB.T.APR));
+  F.clotures.filter(c => c.etat !== '✅ juste').forEach(c => reg((c.ecart === '' ? 'Caisse pas comptée' : 'Écart de caisse') + ' : ' + c.match.replace(/^Spacer's vs /, '').replace(/ – .*/, '') + ', ' + c.boutique + ', ' + c.type, c.ecart === '' ? c.tablette : c.ecart, eur, 'Ticket de fin du terminal, puis onglet ' + FB.T.APR));
   if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer »', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel');
   if (sansPrix) reg('Pièces en stock sans prix d\'achat', sansPrix, ent, 'Prix sur la facture du fournisseur');
   if (sansAchat) reg('Valeur de stock sans achat enregistré', sansAchat, eur, 'Factures à retrouver');
   F.factures.filter(f => /^⚠/.test(f.etat)).forEach(f => reg('Facture ' + f.n, f.ht, eur, f.etat.replace(/^⚠ /, '')));
-  if (F.cdeSans.length) reg('Pièces livrées sans n° de facture (' + F.cdeSans.length + ' lignes de COMMANDES)', F.cdeSans.reduce((s, c) => s + c.q, 0), ent, 'Onglet COMMANDES');
+  if (F.cdeSans.length) reg('Pièces livrées sans n° de facture (' + F.cdeSans.length + ' lignes)', F.cdeSans.reduce((s, c) => s + c.q, 0), ent, 'Onglet COMMANDES');
 
   titre('1. VENTES ET MARGE PAR MATCH');
   tete(['Match', 'GP', 'VIP', 'Autre', 'Total TTC', 'Objectif', 'Écart', 'Coût HT', 'Marge HT', 'Taux', 'Sans prix d\'achat']);
   const fm = [txt, eur, eur, eur, eur, eur, eur, eur, eur, pct, eur];
-  const lm = (x, obj, o) => mets([x.match, x.gp, x.vip, x.autre || '', x.total, obj, obj === '' ? '' : Math.round((x.total - obj) * 100) / 100, x.cout, x.marge, x.taux, x.caSans || ''], Object.assign({ f: fm }, o));
+  const lm = (x, obj, o) => mets([x.match.replace(/ – .*/, ''), x.gp, x.vip, x.autre || '', x.total, obj, obj === '' ? '' : Math.round((x.total - obj) * 100) / 100, x.cout, x.marge, x.taux, x.caSans || ''], Object.assign({ f: fm }, o));
   F.matchs.forEach(x => lm(x, FI.OBJECTIF, { bg: x.total >= FI.OBJECTIF ? '#e6f4ea' : '#ffffff' }));
   const tt = (nom, A) => ({ match: nom, gp: S(A, 'gp'), vip: S(A, 'vip'), autre: S(A, 'autre'), total: S(A, 'total'), cout: S(A, 'cout'), marge: S(A, 'marge'),
     taux: A.reduce((s, x) => s + x.caCout, 0) ? S(A, 'marge') / A.reduce((s, x) => s + x.caCout, 0) : '', caSans: S(A, 'caSans') });
@@ -145,7 +145,7 @@ function fi_construire_(ss, D) {
   titre('4. CAISSE');
   tete(['Match', 'Boutique', 'Paiement', 'Tablette', 'Compté', 'Écart', 'Par', 'État']);
   const cl = F.clotures.slice().reverse();
-  cl.forEach(c => mets([c.match, c.boutique, c.type, c.tablette, c.compte, c.ecart, c.par, c.etat], { f: [txt, txt, txt, eur, eur, eur, txt, txt], bg: c.etat === '✅ juste' ? '#ffffff' : '#fde2e1' }));
+  cl.forEach(c => mets([c.match.replace(/ – .*/, ''), c.boutique, c.type, c.tablette, c.compte, c.ecart, c.par, c.etat], { f: [txt, txt, txt, eur, eur, eur, txt, txt], bg: c.etat === '✅ juste' ? '#ffffff' : '#fde2e1' }));
   const sansCl = F.matchs.filter(x => !F.clotures.some(c => c.match === x.match)).map(x => x.match.replace(/^Spacer's vs /, ''));
   aide(sansCl.length ? 'Matchs sans comptage enregistré sur la tablette : ' + sansCl.join(', ') + '.' : 'Tous les matchs ont un comptage.');
 
