@@ -1944,7 +1944,12 @@ const echPan=()=>Object.keys(pan).find(k=>/charpe/i.test(pan[k].nom));
 function enleverEcharpe(){   // une seule, le reste du panier et le billet restent
   const k=echPan();if(!k)return;const i=pan[k];
   if(!i.src){const p=prods.find(x=>x.id===i.id);if(p)p.ss=(stockOf(p)||0)+1;}
-  if(--i.qty<=0)delete pan[k];rPan();rGrid();
+  if(--i.qty<=0)delete pan[k];
+  if(pendV){   // paiement déjà ouvert : le montant demandé suit le panier
+    const l=Object.values(pan);
+    if(l.length){pendV.items=l.map(x=>({...x}));majPaiementEnCours();}else{pendV=null;ss('s-cai');}
+  }
+  rPan();rGrid();garderBrouillon();
 }
 async function offrir(motif){
   if(!pendV)return;const ferme=()=>$('ov-offert').classList.remove('on');
@@ -2675,7 +2680,7 @@ async function validerRetrait(){
       Object.keys(par).forEach(ref=>nouv.push(Object.assign({id:'R'+(CFG.boutique_id||'')+'-'+uid(),cle:it.cle,produit:it.produit,quantite:par[ref],ref,taille:(o.find(x=>x.ref===ref)||{}).taille||''},base)));}
     else nouv.push(Object.assign({id:'R'+(CFG.boutique_id||'')+'-'+uid(),cle:it.cle,produit:it.produit,quantite:n,ref:'',taille:''},base));});
   if(!nouv.length)return;
-  const demiEch=nouv.some(x=>/^DEMI\|/.test(x.cle))&&!!sess&&!!echPan();
+  const demiEch=nouv.some(x=>/charpe/i.test(x.produit))&&!!sess&&!!echPan();
   RET.attente=(RET.attente||[]).concat(nouv);retIndexer();
   // Stock local des maillots remis (le CRM fait de même à la réception)
   for(const rm of nouv){const p=rm.ref?prods.find(x=>refOf(x)===rm.ref):/charpe/i.test(rm.produit)?prods.find(x=>refOf(x)==='ECH-TU'):null;if(!p)continue;
@@ -2686,7 +2691,7 @@ async function validerRetrait(){
   fermerRetrait();if(sess)rGrid();rRetSyn();
   toast('✓ Remise enregistrée — rien à encaisser',3500);
   envoyerRemises(true);
-  if(demiEch&&await demander('Une écharpe est encore au panier','Elle serait payée en plus de celle offerte.','C\'est la même : l\'enlever','Il en achète une autre',true))enleverEcharpe();
+  if(demiEch&&await demander('Une écharpe est encore au panier','Elle serait payée en plus de celle que tu viens de remettre.','C\'est la même : l\'enlever','Il en achète une autre',true))enleverEcharpe();
 }
 
 // ── TRANSFERTS ENTRE BOUTIQUES (courses du volant, réassort) ──
