@@ -1,13 +1,14 @@
 // Service worker — Spacer's Boutique : la caisse s'ouvre même sans réseau.
 // Pages : réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
 // Fichiers statiques (icônes, polices, lecteur QR) : cache d'abord.
+// v24 (23/12/2026) : index.html — textes agrandis, articles sans taille en premier, tiroir compté avant d'afficher le montant, comptage au relais.
 // v23 (23/12/2026) : index.html — parcours bénévole (billets additionnés, scan avant CB, annulation confirmée, clôture 1-2-3, aide, relais).
 // v22 (25/11/2026) : index.html — remise bénévole sur scan de l'accréditation (liste hors ligne, journal des remises).
 // v20 (25/11/2026) : index.html — délais réseau partout, vente en une transaction, terminal CB par vente, contrôle de caisse
 //   à la clôture, article hors catalogue au prix étiquette ; retraits.html GP seulement ; ancienne caisse sans no-cors.
 // v19 (24/11/2026) : index.html — double affiche Tickie : adversaire pris dans le segment « Spacer's », heure 18:00 si début < 16:00.
 // v18 (23/11/2026) : index.html corrigé (envoi à la sortie de veille, délai max 20 s, bénévole obligatoire, article hors catalogue).
-const CACHE = 'spacers-boutique-v23';
+const CACHE = 'spacers-boutique-v24';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './fonts/sansation-bold.woff2', './fonts/heaters.woff2',
   'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'];
 
