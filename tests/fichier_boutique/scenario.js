@@ -351,7 +351,7 @@ run(`ScriptApp.newTrigger('eb_simuler').create()`);
 run('installerFichierBoutique()');
 check(T.triggers.some(t => t.h === 'eb_simuler') && T.triggers.filter(t => /^fb_surModification|majFichierBoutique$/.test(t.h)).length === 2, 'installerFichierBoutique ne touche pas aux autres déclencheurs');
 { const N = F.getSheetByName('📖 LISEZ-MOI'); const txt = Array.from({ length: 60 }, (_, i) => N.get(i + 1, 1)).join('\n');
-  check(T.props.FB_NOTICE_VERSION === 'fb-notice-v8' && N.getRange('A1').getNote() === '' && N.getLastRow() <= 36, 'notice v6 : une page (30 lignes au plus), sans note technique');
+  check(T.props.FB_NOTICE_VERSION === 'fb-notice-v9' && N.getRange('A1').getNote() === '' && N.getLastRow() <= 36, 'notice v6 : une page (30 lignes au plus), sans note technique');
   check(/JE PASSE LES COMMANDES/.test(txt) && /JE TIENS LA BOUTIQUE/.test(txt) && /JE SUIS LES FINANCES/.test(txt) && !/CRM|En boutique|1_COMMANDE|2_BOUTIQUE|5_APRES/.test(txt), 'notice v6 : trois métiers, noms d\'onglets actuels');
   check(/échange de taille/.test(txt) && /Envoyer toutes les ventes/.test(txt) && /Mettre à jour le catalogue/.test(txt), 'notice v6 : règles gardées (échange, synchro avant, catalogue après)'); }
 

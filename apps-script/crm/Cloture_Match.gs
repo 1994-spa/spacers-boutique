@@ -187,6 +187,17 @@ function cm_apresImport_(payload) {
   const rowsC = [];
   if (c && typeof c === 'object') {
     const shC = cm_onglet_(ss, CM.CLOT, CM.ENT_CLOT);
+    // 23/12/2026 : clôture refaite après réouverture → elle remplace l'ancienne (gardée en note dans 26c)
+    if (shC.getLastRow() > 1) {
+      const iS = CM.ENT_CLOT.indexOf('session'), iQ = CM.ENT_CLOT.indexOf('cloture_le'), val = n => CM.ENT_CLOT.indexOf(n);
+      const old = shC.getDataRange().getValues(), quand = cm_date_(c.ts);
+      for (let i = old.length - 1; i >= 1; i--) {
+        const l = old[i], d = cm_date_(l[iQ]);
+        if (String(l[iS]) !== String(s.id) || !quand || !d || quand - d < 1000) continue;
+        if (l[val('ecart_EUR')] !== '' && Number(l[val('ecart_EUR')])) (s.erreurs = s.erreurs || []).push('Clôture précédente (' + Utilities.formatDate(d, CM.TZ, 'HH:mm') + '), ' + String(l[val('type')]).split(' ')[0] + ' : écart ' + cm_eur_(l[val('ecart_EUR')]));
+        shC.deleteRow(i + 1);
+      }
+    }
     const dejaC = cm_cles_(shC);
     const base = (type, terminal, tab, compte, tickets) => {
       const cle = s.id + '|' + type + '|' + (terminal || '');

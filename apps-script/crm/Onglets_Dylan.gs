@@ -337,7 +337,7 @@ function dy_construireACommander_(ss, C, cde, D) {
   const nb = p => L.filter(l => l.prio === p).length;
   sh.clear();
   sh.getRange('A1').setValue('À COMMANDER — ce qui manque, du plus urgent au moins urgent').setFontSize(14).setFontWeight('bold').setFontColor(DY.NUIT);
-  sh.getRange('A2').setValue('🔴 ' + nb(0) + ' tailles épuisées qui se vendent   ·   🟠 ' + nb(1) + ' bientôt épuisées   ·   ⚪ ' + nb(2) + ' basses mais jamais vendues   ·   Coût estimé : ' + fb_eur_(L.reduce((s, l) => s + (typeof l.v[8] === 'number' ? l.v[8] : 0), 0)) + ' HT').setFontWeight('bold').setFontColor(DY.NUIT);
+  sh.getRange('A2').setValue('🔴 ' + nb(0) + ' tailles épuisées qui se vendent   ·   🟠 ' + nb(1) + ' bientôt épuisées   ·   ⚪ ' + nb(2) + ' basses mais jamais vendues   ·   Coût estimé : ' + fb_eur_(L.reduce((s, l) => s + (typeof l.v[8] === 'number' ? l.v[8] : 0), 0)) + ' HT' + (n => n ? ', sans compter ' + n + ' ligne(s) au prix inconnu' : '')(L.filter(l => l.v[8] === 'prix inconnu').length)).setFontWeight('bold').setFontColor(DY.NUIT);
   sh.getRange('A3').setValue('Rien à écrire ici. « Stock visé » = de quoi tenir ' + DY.MATCHS_COUVERTS + ' matchs au rythme de la saison, sans descendre sous le seuil d\'alerte. Vendu une seule fois = 1 pièce. Jamais vendu = pas de conseil d\'achat.').setFontColor('#333333');
   sh.getRange('A4').setValue('Quand c\'est commandé, note-le dans l\'onglet COMMANDES. Dernière mise à jour : ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm')).setFontColor('#777777');
   sh.getRange(H, 1, 1, COLS.length).setValues([COLS]).setBackground(DY.NUIT).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);

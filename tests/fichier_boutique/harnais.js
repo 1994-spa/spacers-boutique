@@ -27,6 +27,7 @@ class Sheet {
     return new Range(this, a, b, c || 1, d || 1);
   }
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  deleteRow(n) { const g = {}; for (const k in this.g) { const [r, c] = k.split(',').map(Number); if (r !== n) g[(r > n ? r - 1 : r) + ',' + c] = this.g[k]; } this.g = g; }
   appendRow(row) { const r = this.getLastRow() + 1; row.forEach((v, i) => this.set(r, i + 1, v)); }
   setFrozenRows() {} setColumnWidths() {} hideColumns() {} setRowHeightsForced() {} hideSheet() { this.cache = true; } showSheet() { this.cache = false; } isSheetHidden() { return !!this.cache; } clearConditionalFormatRules() {} setFrozenColumns(n) { this.fig = n; } getFrozenColumns() { return this.fig; } setColumnWidth() {} setRowHeight(r, h) { this.hauteurs[r] = h; } setHiddenGridlines() {} setTabColor() {}
   getProtections() { return this.prot; }

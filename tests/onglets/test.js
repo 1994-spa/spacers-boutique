@@ -13,6 +13,7 @@ const P = crm.insertSheet('03_PRODUITS');
  ['Écharpe', 'Accessoires', 15, 5, 10, 5, true, 'ECH-TU', 'Écharpe', 'TU', 3, 100],
  ['Short - M', 'Shorts', 40, '', 2, 0, true, 'SHO-M', 'Short', 'M', 3, 0]].forEach(r => P.appendRow(r));
 const M = crm.insertSheet('11_MOUVEMENTS_STOCK'); M.appendRow(run('SB.ENTETES_MOUVEMENTS'));
+[['ECH-TU', 'Écharpe', 'B1', -2], ['SHO-M', 'Short - M', 'B2', -1]].forEach(x => M.appendRow(run('SB.ENTETES_MOUVEMENTS').map(k => ({ horodatage: new Date(2026, 11, 5, 21), type: 'VENTE_COMPTOIR', ref_boutique: x[0], produit: x[1], point: x[2], quantite: x[3], match: "Spacer's vs Nice" }[k] || ''))));
 const A = crm.insertSheet('02_ACHATS'); A.appendRow(['date', 'fournisseur', 'produit', 'categorie', 'quantite', 'cout_unitaire', 'cout_total', 'compte_pennylane', 'reference_pennylane', 'ref_boutique', 'point_reception']);
 const V = crm.insertSheet('01_VENTES'); V.appendRow(['date', 'source', 'commande', 'email', 'produit', 'categorie', 'quantite', 'prix_unitaire', 'CA', 'match_associe', 'boutique_id', 'saison', 'mode_paiement', 'prix_brut', 'remise']);
 V.appendRow([new Date(2026, 11, 5, 20), 'tablette', 's1', '', 'Écharpe', '', 2, 15, 30, "Spacer's vs Nice", 'B1', '2026-2027', 'CB', '', '']);
@@ -186,4 +187,6 @@ check(/Écharpe\|05\/12\/2026\|1\|5\|.*Demi-abonnement/.test(f3), 'écharpe du d
 check(/offert\|.*demi-abonné/.test(texte('JOURNAL', 12)), 'JOURNAL : écharpe « offerte », pas « payée en ligne »');
 check(/^✏ À régler/.test(K.get(7, 1)) && /Relais Marie/.test(K.get(28, 3)), 'CAISSE : phrase « quoi faire » et notes des tablettes');
 { const B = F.getSheetByName('COMPTAGE'), i = B.find(1, 'ECH-TU', 9); check(/\+1 VIP/.test(B.get(i, 10)), 'réassort : boutique VIP vide, déjà vendu cette saison, reste au dépôt → +1'); }
+V.appendRow([new Date(2026, 11, 5, 20), 'tablette', 's9', '', 'Écharpe', '', 1, 15, 15, "Spacer's vs Nice", 'B1', '2026-2027', 'CB', '', '']);
+check(/pas encore sorties du stock \(Nice : 1\)/.test(run('fb_refusNonSync_(fb_donnees_())')), 'import coupé : le comptage est refusé tant que le stock n\'est pas complété');
 console.log('\n' + ok + ' contrôles OK');

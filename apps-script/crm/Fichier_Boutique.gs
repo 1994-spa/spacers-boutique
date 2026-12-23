@@ -856,7 +856,13 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     if (manque > 0) { const b = k.split('|')[1]; nonSync[b] = (nonSync[b] || 0) + manque; nonSyncJours[k] = manque; }
   });
 
-  return { produits: produits, saison: saison, dernierMatch: dernierMatch, sortiesMatch: sortiesMatch,
+  // ventes des tablettes notées mais pas (ou pas entièrement) sorties du stock : import coupé en route
+  const vend = {}, sort = {}, nonSorties = {};
+  journal.forEach(j => { if ((j.type === 'Vente' || j.type === 'Offert') && j.ref && j.ref !== 'DIVERS') { const k = j.match + '|' + j.ref; vend[k] = (vend[k] || 0) + num(j.q); } });
+  mvts.forEach(x => { if (/^(VENTE_COMPTOIR|OFFERT_CAISSE)$/.test(String(x.type || '').trim()) && !/^🔒/.test(String(x.commentaire || ''))) { const k = String(x.match || '').trim() + '|' + String(x.ref_boutique || '').trim(); sort[k] = (sort[k] || 0) - num(x.quantite); } });
+  Object.keys(vend).forEach(k => { const d = vend[k] - (sort[k] || 0); if (d > 0) { const mt = k.split('|')[0]; nonSorties[mt] = (nonSorties[mt] || 0) + d; } });
+
+  return { nonSorties: nonSorties, produits: produits, saison: saison, dernierMatch: dernierMatch, sortiesMatch: sortiesMatch,
            reassort: reassort, journal: journal, top: topListe, matchs: matchs, nonSync: nonSync, nonSyncJours: nonSyncJours, aRemettre: aRemettre };
 }
 
@@ -1051,6 +1057,9 @@ function fb_alerteSaisies_(sh, nbGris, nbJaune, nbC, caseValider, conseil) {
 /** Message de refus si des ventes des tablettes ne sont pas encore arrivées (D.nonSync), sinon ''. */
 function fb_refusNonSync_(D) {
   const ns = (D && D.nonSync) || {};
+  const reste = (D && D.nonSorties) || {}, k = Object.keys(reste);
+  if (!Object.keys(ns).some(b => ns[b] > 0) && k.length) return 'Des ventes sont notées mais pas encore sorties du stock (' + k.map(m => m.replace(/^Spacer's vs /, '') + ' : ' + reste[m]).join(', ') + '). ' +
+    'Refais « Envoyer toutes les ventes » sur la tablette, puis recoche Valider. Si le message reste, préviens Clément. Rien n\'a été enregistré.';
   if (!Object.keys(ns).some(b => ns[b] > 0)) return '';
   return 'Des ventes des tablettes ne sont pas encore arrivées (GP : ' + (ns.GP || 0) + ', VIP : ' + (ns.VIP || 0) + '). ' +
          'Fais « Envoyer toutes les ventes » sur chaque tablette, attends que le bandeau rouge en A6 disparaisse (10 min max), ' +
@@ -1258,7 +1267,7 @@ function fb_construireApres_(ss, D) {
   }
   // 23/12 : ce que les tablettes ont noté (fond d'ouverture, relais, recomptages, erreurs signalées)
   const notes = fb_lireOnglet_(SpreadsheetApp.getActive(), '26c_NOTES_TABLETTE').filter(r => String(r.match || '').trim() === match)
-    .map(r => [String(r.boutique).trim() === 'B2' ? 'VIP' : 'GP', String(r.genre || ''), String(r.texte || '')]).sort((a, b) => (b[1] === 'À voir') - (a[1] === 'À voir'));
+    .map(r => [String(r.boutique).trim() === 'B2' ? 'VIP' : 'GP', String(r.genre || ''), String(r.texte || '').replace(/^(?=[=+@-])/, "'")]).sort((a, b) => (b[1] === 'À voir') - (a[1] === 'À voir'));
   if (sh.getMaxRows() < 45) sh.insertRowsAfter(sh.getMaxRows(), 45 - sh.getMaxRows());
   sh.getRange(27, 1, 18, 7).clearContent().setBackground(null).setFontWeight('normal');
   if (notes.length) {
@@ -1269,7 +1278,8 @@ function fb_construireApres_(ss, D) {
   }
   // ligne 7 : une phrase, quoi faire
   const mauvais = cl.filter(c => FB_A_REGLER_.test(c.etat)), avoir = notes.filter(l => l[1] === 'À voir').length;
-  const etat7 = !match ? '' : !cl.length ? '✏ Caisse pas comptée sur la tablette : remplis les cases jaunes.'
+  const sans = ['GP', 'VIP'].filter(b => m && m.bilan[b] > 0 && !cl.some(c => c.boutique === b));
+  const etat7 = !match ? '' : sans.length ? '✏ Caisse jamais comptée : ' + sans.map(b => b + ' (' + fb_eur_(m.bilan[b]) + ')').join(' et ') + '. Compare au ticket CB ou au relevé bancaire, puis remplis les cases jaunes.'
     : mauvais.length ? '✏ À régler : ' + mauvais.map(c => c.boutique + ' ' + c.type + (c.ecart === '' ? ' pas compté' : ' ' + (c.ecart > 0 ? '+' : '') + fb_eur_(c.ecart))).join(' · ')
     : '✅ Caisse juste ou expliquée : rien à écrire.' + (avoir ? ' Lis quand même ce que les tablettes ont noté, ligne 27.' : '');
   sh.getRange('A7').setValue(etat7).setFontWeight('bold').setFontSize(11).setFontColor(/^✅/.test(etat7) ? '#15803d' : FB.ROUGE);

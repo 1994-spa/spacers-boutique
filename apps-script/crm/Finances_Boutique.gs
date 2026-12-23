@@ -80,12 +80,7 @@ function fi_calculer_(D, e, tva) {
   const connues = e.factures.map(f => cle(f['n° facture'])).concat(e.factures.map(f => cle(String(f['fichier'] || '').replace(/\.pdf$/i, '')))).filter(String);
   const absentes = Object.keys(parRef).filter(k => !connues.some(c => cle(k).indexOf(c) !== -1));
 
-  // ventes des tablettes notées mais jamais sorties du stock (import coupé en route)
-  const vend = {}, sort = {};
-  D.journal.forEach(j => { if ((j.type === 'Vente' || j.type === 'Offert') && j.ref && j.ref !== 'DIVERS') { const k = j.match + '|' + j.ref; vend[k] = (vend[k] || 0) + num(j.q); } });
-  (D.mvts || []).forEach(x => { if (/^(VENTE_COMPTOIR|OFFERT_CAISSE)$/.test(String(x.type || '').trim())) { const k = String(x.match || '').trim() + '|' + String(x.ref_boutique || '').trim(); sort[k] = (sort[k] || 0) - num(x.quantite); } });
-  const nonSorties = {};
-  Object.keys(vend).forEach(k => { const d = vend[k] - (sort[k] || 0); if (d > 0) { const mt = k.split('|')[0]; nonSorties[mt] = (nonSorties[mt] || 0) + d; } });
+  const nonSorties = D.nonSorties || {};   // calculé dans fb_calculer (bloque aussi le comptage)
 
   const sorties = { offert: [], perdu: [] }, ajust = {}, sansValeur = [];
   (D.mvts || []).forEach(x => {

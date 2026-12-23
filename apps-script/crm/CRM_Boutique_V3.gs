@@ -450,17 +450,21 @@ function importSessionDepuisTablet(payload) {
     clesExist.add(cle);
   }
   if (nouvelles.length) {
-    const ligne0 = shVentes.getLastRow() + 1;
-    shVentes.getRange(ligne0, 1, nouvelles.length, nouvelles[0].length).setValues(nouvelles);
-    // Colonnes remise (V3.4), écrites par en-têtes
+    // Colonnes remise (V3.4) repérées par en-têtes ; ligne écrite EN UNE FOIS : un envoi coupé ne perd plus la remise
     const colsR = COLS_REMISE_VENTE.map(n => assurerColonne_(shVentes, n));
-    colsR.forEach((col, j) => {
-      shVentes.getRange(ligne0, col, nouvelles.length, 1).setValues(extrasRemise.map(r => [r[j]]));
-    });
+    const large = Math.max(nouvelles[0].length, ...colsR), ligne0 = shVentes.getLastRow() + 1;
+    shVentes.getRange(ligne0, 1, nouvelles.length, large).setValues(nouvelles.map((r, n) => {
+      const l = r.concat(new Array(large - r.length).fill(''));
+      colsR.forEach((col, j) => { l[col - 1] = extrasRemise[n][j]; });
+      return l;
+    }));
     shVentes.getRange(ligne0, colsR[0], nouvelles.length, 2).setNumberFormat(FORMAT_EUR);
     const nbRemises = extrasRemise.filter(r => r[1] > 0).length;
     if (nbRemises) logDiag('doPost', 'INFO', `${nbRemises} ligne(s) avec remise abonné.`);
   }
+  // 23/12/2026 : match rouvert par le responsable après un premier envoi → les ventes retirées depuis sur la tablette le sont aussi ici
+  const rouvert = !!(session.reouvertures || []).length && !!session.id;
+  if (rouvert) retirerVentesAbsentes_(session, ventes, boutiqueId);
 
   // ── 2. Stock : décrément des sorties ─────────────────────────
   const shProd   = getSheet(SHEET.PRODUITS);
@@ -477,55 +481,70 @@ function importSessionDepuisTablet(payload) {
   const attendu = {};
   stockCloture.forEach(sc => { attendu[slugify(sc.produit_nom || sc.produit_id)] = Number(sc.stock_restant); });
 
-  // Déjà sorti du stock pour cette session (mouvements portant son identifiant)
+  // Déjà sorti du stock pour cette session (mouvements portant son identifiant).
+  // Chaque sortie s'écrit en 3 temps : mouvement « 🔒 stock avant → après », stock, puis 🔒 levé. Une coupure se termine donc au renvoi, sans rien retirer deux fois.
   const dejaSorti = {}, idSession = String(session.id || '').trim();
-  const shMvt = typeof SB !== 'undefined' ? SpreadsheetApp.getActive().getSheetByName(SB.ONGLET_MOUVEMENTS) : null;
-  if (idSession && shMvt && shMvt.getLastRow() > 1) {
-    const mv = shMvt.getDataRange().getValues(), h = mv[0].map(x => String(x).trim()), g = n => h.indexOf(n);
-    mv.slice(1).forEach(r => {
-      if (String(r[g('reference')]).trim() !== idSession) return;
-      const t = String(r[g('type')]).trim(), champ = t === 'VENTE_COMPTOIR' ? 'vendu' : t === 'OFFERT_CAISSE' ? 'offert' : '';
-      const i = idxParSlug['ref:' + String(r[g('ref_boutique')] || '').trim()] || idxParSlug[slugify(r[g('produit')])];
+  const shMvt = sb_ongletOuCree_(SB.ONGLET_MOUVEMENTS, SB.ENTETES_MOUVEMENTS), cMvt = sb_assurerColonnes_(shMvt, SB.ENTETES_MOUVEMENTS);
+  const posStock = i => shProd.getRange(i + 1, colStock + 1);
+  if (idSession && shMvt.getLastRow() > 1) {
+    const g = (r, n) => r[cMvt[n] - 1];
+    shMvt.getDataRange().getValues().forEach((r, n) => {
+      if (!n || String(g(r, 'reference')).trim() !== idSession) return;
+      const t = String(g(r, 'type')).trim(), champ = t === 'VENTE_COMPTOIR' ? 'vendu' : t === 'OFFERT_CAISSE' ? 'offert' : '';
+      const parRef = idxParSlug['ref:' + String(g(r, 'ref_boutique') || '').trim()], i = parRef !== undefined ? parRef : idxParSlug[slugify(g(r, 'produit'))];
       if (!champ || i === undefined) return;
-      (dejaSorti[i] = dejaSorti[i] || { vendu: 0, offert: 0 })[champ] -= Number(r[g('quantite')]) || 0;
+      const m = /^🔒 stock (-?\d+) → (-?\d+)/.exec(String(g(r, 'commentaire')));
+      if (m) {
+        const cur = Number(prodData[i][colStock]) || 0;
+        if (cur === Number(m[1])) { posStock(i).setValue(Number(m[2])); prodData[i][colStock] = Number(m[2]); }
+        else if (cur !== Number(m[2])) logDiag('doPost', 'ERROR', `${g(r, 'produit')} : envoi coupé puis stock modifié (${m[1]} → ${cur}). À recompter.`);
+        shMvt.getRange(n + 1, cMvt.commentaire).setValue('synchro tablette (reprise après coupure)');
+      }
+      (dejaSorti[i] = dejaSorti[i] || { vendu: 0, offert: 0 })[champ] -= Number(g(r, 'quantite')) || 0;
     });
   }
+  const sortir = (i, type, q, texte) => {
+    if (!q) return;
+    const avant = Number(prodData[i][colStock]) || 0, apres = avant - q, cout = Number(prodData[i][COL_PROD.COUT]) || 0;
+    sb_mouvement_({ type: type, ref_boutique: cProd.ref_boutique ? String(prodData[i][cProd.ref_boutique - 1] || '') : '', produit: String(prodData[i][COL_PROD.NOM]),
+      point: boutiqueId, quantite: -q, cout_unitaire: cout, valeur: -q * cout, match: matchLabel, reference: session.id || '', commentaire: `🔒 stock ${avant} → ${apres}` });
+    const ligne = shMvt.getLastRow();
+    SpreadsheetApp.flush();
+    posStock(i).setValue(apres); prodData[i][colStock] = apres;
+    shMvt.getRange(ligne, cMvt.commentaire).setValue(texte);
+  };
   const rattrape = [], recente = dMatch >= new Date(2026, 11, 24);   // avant : sessions jamais complétées en automatique
   let nbStocksMaj = 0;
   const inconnus = [];
   const ecarts = [];
+  // une ligne par article, même si la tablette l'a envoyé tantôt avec sa référence, tantôt sans
+  const parArticle = {};
   Object.keys(sorties).forEach(k => {
     const s = sorties[k];
     let i = idxParSlug[k];
     if (i === undefined && k.indexOf('ref:') === 0) i = idxParSlug[slugify(s.nom)];   // réf. inconnue : repli sur le nom
     if (i === undefined) { if (s.neuf) inconnus.push(s.nom); return; }
-    const dj = dejaSorti[i] || { vendu: 0, offert: 0 };
-    const reste = { vendu: Math.max(0, s.vendu - dj.vendu), offert: Math.max(0, s.offert - dj.offert) };
-    if (reste.vendu + reste.offert === 0) return;
-    if (!recente && reste.vendu + reste.offert > s.neuf) {
-      logDiag('doPost', 'WARN', `${s.nom} : ${reste.vendu + reste.offert - s.neuf} pièce(s) déjà notées mais pas sorties du stock (match du ${dateKey(dMatch)}) : à vérifier à la main.`);
+    const o = parArticle[i] = parArticle[i] || { nom: s.nom, vendu: 0, offert: 0, neuf: 0 };
+    o.vendu += s.vendu; o.offert += s.offert; o.neuf += s.neuf;
+  });
+  if (rouvert) Object.keys(dejaSorti).forEach(i => { parArticle[i] = parArticle[i] || { nom: String(prodData[i][COL_PROD.NOM]), vendu: 0, offert: 0, neuf: 0 }; });
+  Object.keys(parArticle).forEach(i => {
+    i = Number(i);
+    const s = parArticle[i], dj = dejaSorti[i] || { vendu: 0, offert: 0 }, mini = rouvert ? -Infinity : 0;
+    const reste = { vendu: Math.max(mini, s.vendu - dj.vendu), offert: Math.max(mini, s.offert - dj.offert) }, total = reste.vendu + reste.offert;
+    if (!reste.vendu && !reste.offert) return;
+    if (!recente && total > s.neuf) {
+      logDiag('doPost', 'WARN', `${s.nom} : ${total - s.neuf} pièce(s) déjà notées mais pas sorties du stock (match du ${dateKey(dMatch)}) : à vérifier à la main.`);
       if (!s.neuf) return;
       reste.vendu = s.vendu ? Math.min(reste.vendu, s.neuf) : 0; reste.offert = s.neuf - reste.vendu;
-    }
-    if (reste.vendu + reste.offert > s.neuf) rattrape.push(`${s.nom} ×${reste.vendu + reste.offert - s.neuf}`);
-    const apres = (Number(prodData[i][colStock]) || 0) - reste.vendu - reste.offert;
-    shProd.getRange(i + 1, colStock + 1).setValue(apres);
-    prodData[i][colStock] = apres;
+    } else if (total !== s.neuf) rattrape.push(`${s.nom} ×${total - s.neuf}`);
+    sortir(i, 'VENTE_COMPTOIR', reste.vendu, reste.vendu < 0 ? 'vente retirée sur la tablette (match rouvert)' : 'synchro tablette');
+    sortir(i, 'OFFERT_CAISSE', reste.offert, reste.offert < 0 ? 'offert retiré sur la tablette (match rouvert)' : 'offert saisi en caisse');
     nbStocksMaj++;
-
-    if (typeof sb_mouvement_ === 'function') {
-      const cout = Number(prodData[i][COL_PROD.COUT]) || 0;
-      const ref  = cProd.ref_boutique ? String(prodData[i][cProd.ref_boutique - 1] || '') : '';
-      const nom  = String(prodData[i][COL_PROD.NOM]);
-      if (reste.vendu) sb_mouvement_({ type: 'VENTE_COMPTOIR', ref_boutique: ref, produit: nom, point: boutiqueId, quantite: -reste.vendu,
-        cout_unitaire: cout, valeur: -reste.vendu * cout, match: matchLabel, reference: session.id || '', commentaire: 'synchro tablette' });
-      if (reste.offert) sb_mouvement_({ type: 'OFFERT_CAISSE', ref_boutique: ref, produit: nom, point: boutiqueId, quantite: -reste.offert,
-        cout_unitaire: cout, valeur: -reste.offert * cout, match: matchLabel, reference: session.id || '', commentaire: 'offert saisi en caisse' });
-    }
-    const ka = slugify(s.nom);
+    const ka = slugify(s.nom), apres = prodData[i][colStock];
     if (ka in attendu && attendu[ka] !== apres) ecarts.push(`${s.nom} : tablette ${attendu[ka]} / calculé ${apres}`);
   });
-  if (rattrape.length) logDiag('doPost', 'WARN', `Envoi précédent coupé : stock complété pour ${rattrape.join(', ')}`);
+  if (rattrape.length) logDiag('doPost', 'WARN', `Renvoi : stock remis d'accord avec la tablette pour ${rattrape.join(', ')}`);
   if (inconnus.length) logDiag('doPost', 'WARN', `Produits inconnus dans 03_PRODUITS (stock non mis à jour) : ${inconnus.join(', ')}`);
   if (ecarts.length) logDiag('doPost', 'WARN', `Écarts de stock ${boutiqueId} (ventes web / dotations pendant le match ?) : ${ecarts.join(' · ')}`);
 
@@ -556,6 +575,39 @@ function importSessionDepuisTablet(payload) {
     match:           matchLabel,
     date:            dateMatch,
   };
+}
+
+/** Match rouvert puis renvoyé : retire de 01_VENTES, 26_VENTES_TPE et 21_LIGNES_LIVE les ventes de la session absentes du nouvel envoi. Le stock suit dans l'import. */
+function retirerVentesAbsentes_(session, ventes, boutiqueId) {
+  const debut = String(session.id) + '_', gardees = {};
+  ventes.forEach(v => { gardees[debut + (v.id || slugify(v.produit_nom) + '_' + v.timestamp)] = 1; });
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), retirees = [];
+  const nettoyer = (sh, col, garderTrace) => {
+    if (!sh || sh.getLastRow() < 2) return;
+    const d = sh.getDataRange().getValues();
+    for (let i = d.length - 1; i >= 1; i--) {
+      const cle = String(d[i][col]).trim();
+      if (cle.indexOf(debut) !== 0 || gardees[cle]) continue;
+      if (garderTrace) retirees.push(d[i]);
+      sh.deleteRow(i + 1);
+    }
+  };
+  nettoyer(getSheet(SHEET.VENTES), COL_VENTE.COMMANDE, true);
+  nettoyer(ss.getSheetByName('26_VENTES_TPE'), 0, false);
+  if (!retirees.length) return;
+  const live = ss.getSheetByName('21_LIGNES_LIVE');   // reçues en direct pendant le match : même heure, même article, même quantité
+  if (live && live.getLastRow() > 1) {
+    const d = live.getDataRange().getValues(), h = d[0].map(x => String(x).trim()), g = (r, n) => r[h.indexOf(n)];
+    retirees.forEach(v => {
+      const t = toDate(v[COL_VENTE.DATE]);
+      for (let i = d.length - 1; i >= 1; i--) {
+        const l = toDate(g(d[i], 'Horodatage'));
+        if (!l || !t || Math.abs(l - t) > 2000 || String(g(d[i], 'Boutique')).trim() !== boutiqueId || slugify(g(d[i], 'Produit')) !== slugify(v[COL_VENTE.PRODUIT]) || Number(g(d[i], 'Qté')) !== Number(v[COL_VENTE.QUANTITE])) continue;
+        live.deleteRow(i + 1); d.splice(i, 1); return;
+      }
+    });
+  }
+  logDiag('doPost', 'WARN', `Match rouvert (${session.match_label}) : ${retirees.length} vente(s) retirée(s) : ${retirees.map(v => v[COL_VENTE.PRODUIT] + ' ×' + v[COL_VENTE.QUANTITE] + ' ' + v[COL_VENTE.CA] + ' €').join(' · ')}`);
 }
 
 // ─────────────────────────────────────────────────────────────
