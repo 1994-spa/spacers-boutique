@@ -37,7 +37,7 @@ const DY = {
              'Saisi par', '✅ Valider', 'Résultat'],
   VERT: '#e6f4ea', ROSE: '#fde2e1', VIOLET: '#e9e3fb',
   NOUVEAU: '➕ Nouveau produit',
-  REGUL: '🧾 Déjà en stock. Quand tu as la facture : date, fournisseur, prix HT, n° de facture, prénom, puis coche. Seul l\'achat est noté, le stock ne bouge pas.',
+  REGUL: '🧾 Déjà en stock, il manque la facture. Remplis les cases jaunes, puis coche.',
   MATCHS_COUVERTS: 4,   // À COMMANDER : de quoi tenir 4 matchs au rythme de la saison
   CDE_AIDE: { A2: '1. TU COMMANDES : une ligne par produit, avec le nom, la date, le fournisseur et les quantités par taille.',
               A3: '2. C\'EST LIVRÉ : écris le prix HT, le n° de facture et ton prénom, puis coche « ✅ Reçu au dépôt ».',
@@ -407,7 +407,7 @@ function dy_formeCommandes_(sh) {
 function dy_versRegularisation_(sh) {
   const L0 = DY.CDE_HDR + 1, nbC = dy_colsCommande_().length;
   sh.getRange(L0, 1, DY.CDE_LIGNES, nbC).getValues().forEach((r, i) => {
-    if (!/^(✅ Déjà en stock|⛔ NE PAS COCHER)/.test(String(r[nbC - 1]))) return;
+    if (!/^(✅ Déjà en stock|⛔ NE PAS COCHER|🧾 Déjà en stock\. Quand)/.test(String(r[nbC - 1]))) return;
     if (/rebus/i.test(String(r[0]))) {
       const p = { 'Maillot Domicile Bleu Nuit': 'Maillot partenaire Bleu Nuit', 'Maillot Extérieur Blanc': 'Maillot partenaire Blanc' }[String(r[3]).trim()];
       if (p) sh.getRange(L0 + i, 4).setValue(p);
