@@ -241,6 +241,14 @@ function enregistrerReception(p) {
     if (lignes.length && !(prixAchat > 0)) throw new Error('Indiquez le prix d\'achat unitaire HT.');
 
     const P = sb_lireProduits_();
+    // 23/12/2026 : même facture + même référence + même quantité déjà entrées = refus (pas de double réception)
+    const fac = sb_norm_(p.reference), shM = SpreadsheetApp.getActive().getSheetByName(SB.ONGLET_MOUVEMENTS);
+    if (fac && shM && shM.getLastRow() > 1) {
+      const m = shM.getDataRange().getValues(), k = n => m[0].indexOf(n);
+      const deja = lignes.filter(l => m.some(r => r[k('type')] === 'ENTREE_ACHAT' && sb_norm_(r[k('reference')]) === fac &&
+        String(r[k('ref_boutique')]).trim() === l.ref && Number(r[k('quantite')]) === l.q)).map(l => l.ref + ' × ' + l.q);
+      if (deja.length) throw new Error('facture ' + p.reference + ' déjà entrée au dépôt pour ' + deja.join(', ') + ' (vraie 2e livraison identique : ajoute « -2 » au n° de facture)');
+    }
     let achats = null;
     try { achats = sb_onglet_(SB.ONGLETS.ACHATS); } catch (e) { achats = null; }
     const ca = achats ? sb_cols_(achats) : {};
@@ -618,6 +626,11 @@ function rafraichirSynthese_() {
 
 /* ================================ OUTILS ==================================== */
 
+/** 23/12/2026 (Clément) : le fichier boutique remplace l'Inventaire ; plus rien n'écrit dans le stock depuis l'Inventaire. */
+function sb_refusInventaire_() {
+  throw new Error('Bloqué depuis le 23/12/2026 : le stock ne s\'écrit plus depuis l\'Inventaire. Compter dans l\'onglet COMPTAGE du fichier boutique.');
+}
+
 // 25/11/2026 : verrou ré-entrant. Une fonction déjà sous le verrou (doPost des tablettes, ou un autre sb_avecVerrou_)
 // qui appelle sb_avecVerrou_ ne le reprend pas et, surtout, ne le RELÂCHE pas en sortant : sinon la suite du
 // traitement tournait sans verrou (écritures concurrentes possibles avec une tablette).
@@ -627,7 +640,7 @@ function sb_avecVerrou_(fn) {
   const lock = LockService.getScriptLock();   // même verrou que le doPost des tablettes
   lock.waitLock(20000);
   SB_VERROU_PROFONDEUR_++;
-  try { return fn(); } finally { SB_VERROU_PROFONDEUR_--; lock.releaseLock(); }
+  try { return fn(); } finally { try { SpreadsheetApp.flush(); } catch (e) { /* rien */ } SB_VERROU_PROFONDEUR_--; lock.releaseLock(); }
 }
 
 function sb_onglet_(cle) {

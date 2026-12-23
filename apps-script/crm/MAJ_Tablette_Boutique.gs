@@ -56,6 +56,7 @@ function apercuMajTabletteVIP() { return mtbLancer_('VIP', false); }
 function majTabletteVIP()       { return mtbLancer_('VIP', true); }
 
 function mtbLancer_(boutique, ecrire) {
+  if (ecrire) sb_refusInventaire_();
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {

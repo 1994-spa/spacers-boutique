@@ -28,8 +28,9 @@ class Sheet {
   }
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   appendRow(row) { const r = this.getLastRow() + 1; row.forEach((v, i) => this.set(r, i + 1, v)); }
-  setFrozenRows() {} setFrozenColumns(n) { this.fig = n; } getFrozenColumns() { return this.fig; } setColumnWidth() {} setRowHeight(r, h) { this.hauteurs[r] = h; } setHiddenGridlines() {} setTabColor() {}
+  setFrozenRows() {} setColumnWidths() {} setRowHeightsForced() {} hideSheet() { this.cache = true; } showSheet() { this.cache = false; } isSheetHidden() { return !!this.cache; } clearConditionalFormatRules() {} setFrozenColumns(n) { this.fig = n; } getFrozenColumns() { return this.fig; } setColumnWidth() {} setRowHeight(r, h) { this.hauteurs[r] = h; } setHiddenGridlines() {} setTabColor() {}
   getProtections() { return this.prot; }
+  protect() { return new Range(this, 1, 1, 1, 1).protect(); }
   // groupes (comme Google Sheets : getRowGroup / getColumnGroup lèvent une exception si le groupe n'existe pas)
   groupe_(sens, i, prof) {
     const g = (this.groupes || []).find(x => x.sens === sens && x.prof === prof && i >= x.debut && i < x.debut + x.nb);
@@ -57,10 +58,12 @@ class Range {
   clearContent() { return this.setValue(''); }
   insertCheckboxes() { return this.setValue(false); }
   getA1Notation() { let s = '', n = this.c; while (n) { s = String.fromCharCode(65 + (n - 1) % 26) + s; n = Math.floor((n - 1) / 26); } return s + this.r; }
-  getSheet() { return this.sh; }
+  getSheet() { return this.sh; } getNumRows() { return this.nr; } getNumColumns() { return this.nc; } getRow() { return this.r; } getColumn() { return this.c; }
   setNote(n) { this.sh.notes[this.r + ',' + this.c] = n; return this; }
   getNote() { return this.sh.notes[this.r + ',' + this.c] || ''; }
-  setBackgrounds(b) { b.forEach((l, i) => { this.sh.bg[(this.r + i) + ',' + this.c] = l[0]; }); return this; }
+  setBackgrounds(b) { this.dims_(b); b.forEach((l, i) => { this.sh.bg[(this.r + i) + ',' + this.c] = l[0]; }); return this; }
+  dims_(v) { if (v.length !== this.nr || v.some(l => l.length !== this.nc)) throw new Error('dimensions ' + this.nr + 'x' + this.nc + ' vs ' + v.length + 'x' + (v[0] || []).length + ' @' + this.sh.name); }
+  setUnprotectedRanges() { return this; }
   setBackground(b) { for (let i = 0; i < this.nr; i++) this.sh.bg[(this.r + i) + ',' + this.c] = b; return this; }
   // fusions : comme Google Sheets, refus à cheval sur les colonnes figées ou sur une fusion existante
   merge() {
@@ -83,10 +86,12 @@ class Range {
   setBorder(t, l, b, rr, v, h, couleur) { this.sh.bords.push({ r: this.r, c: this.c, nr: this.nr, nc: this.nc, on: !!t, couleur: couleur || null }); return this; }
   shiftRowGroupDepth(d) { (this.sh.groupes = this.sh.groupes || []).push({ sens: 'ligne', debut: this.r, nb: this.nr, prof: d, replie: false }); return this; }
   shiftColumnGroupDepth(d) { (this.sh.groupes = this.sh.groupes || []).push({ sens: 'colonne', debut: this.c, nb: this.nc, prof: d, replie: false }); return this; }
-  protect() { const p = { d: '', setDescription(d) { this.d = d; return this; }, getDescription() { return this.d; }, setWarningOnly() { return this; }, remove() {} }; this.sh.prot.push(p); return p; }
+  protect() { const p = { d: '', setDescription(d) { this.d = d; return this; }, getDescription() { return this.d; }, setWarningOnly() { return this; }, setUnprotectedRanges() { return this; }, remove() {} }; this.sh.prot.push(p); return p; }
 }
 ['setFontSize', 'setFontWeight', 'setFontColor', 'setWrap', 'setVerticalAlignment', 'setHorizontalAlignment', 'setFontStyle',
  'setNumberFormat', 'setFontFamily', 'clearDataValidations', 'setDataValidation'].forEach(m => { Range.prototype[m] = function () { return this; }; });
+
+['setFontColors', 'setFontWeights', 'setFontSizes', 'setNumberFormats', 'setHorizontalAlignments'].forEach(m => { Range.prototype[m] = function (v) { this.dims_(v); return this; }; });
 
 class SS {
   constructor(name, id) { this.name = name; this.id = id; this.sheets = []; }
@@ -124,7 +129,7 @@ function creerContexte() {
       openById: id => { if (!fichiers[id]) throw new Error('introuvable ' + id); return fichiers[id]; },
       create: n => { const s = new SS(n, 'F' + (++nid)); s.insertSheet('Feuille 1'); fichiers[s.id] = s; return s; },
       newDataValidation: () => { const v = { requireNumberGreaterThanOrEqualTo: () => v, requireValueInList: () => v, setAllowInvalid: () => v, setHelpText: () => v, build: () => ({}) }; return v; },
-      ProtectionType: { RANGE: 'RANGE' }, BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM' }, getUi: () => ({})
+      ProtectionType: { RANGE: 'RANGE', SHEET: 'SHEET' }, flush: () => {}, BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM' }, getUi: () => ({})
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
@@ -138,6 +143,7 @@ function creerContexte() {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(DIR + '/Stock_Boutique.gs', 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(DIR + '/Fichier_Boutique.gs', 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(DIR + '/Cloture_Match.gs', 'utf8'), ctx);
   vm.runInContext('rafraichirSynthese_ = function () {};', ctx);   // synthèse hors test
   return { ctx, crm, fichiers, props, triggers, mails };
 }

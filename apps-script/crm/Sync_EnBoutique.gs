@@ -150,6 +150,7 @@ function eb_simuler() {
 }
 
 function eb_appliquer() {
+  sb_refusInventaire_();
   // 30/11/2026 (Clément) : tant que le fichier unique n'est pas opérationnel, « En boutique » (Inventaire 2026 2027)
   // fait de nouveau foi. eb_appliquer est réactivé (à la main uniquement, après la synchro des deux tablettes).
   cm_gardeAvantEb_();   // 25/11 : refuse si une tablette n'est pas synchronisée, si un transfert attend, ou pendant un match
@@ -175,6 +176,7 @@ function eb_appliquer() {
 
 /** Version sans fenêtre, pour le déclencheur automatique, avec garde-fou. */
 function eb_auto_() {
+  sb_refusInventaire_();
   sb_avecVerrou_(function () {
     const essai = eb_executer_(false);
     if (essai.mvts > EB_MAX_MVTS || essai.maxEcart > EB_MAX_ECART) {
@@ -193,6 +195,7 @@ function eb_auto_() {
 }
 
 function eb_installerDeclencheur() {
+  sb_refusInventaire_();
   const ui = SpreadsheetApp.getUi();
   const rep = ui.alert('Installer la synchro automatique ?',
     'Toutes les 10 minutes, le stock GP/VIP du CRM sera remis à la valeur de « En boutique ».\n\n' +

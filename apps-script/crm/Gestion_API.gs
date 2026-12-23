@@ -33,7 +33,7 @@ const GA = {
     reception:   p => enregistrerReception(p),
     repartition: p => enregistrerRepartition(p),
     transfert:   p => enregistrerTransfert(p),
-    inventaire:  p => enregistrerInventaire(p),
+    inventaire:  p => { const m = fb_refusNonSync_(fb_donnees_()); if (m) throw new Error(m); cm_gardeComptage_(); return enregistrerInventaire(p); },
     dotation:    p => enregistrerDotation(p),
     vente_hors_match: p => ga_venteHorsMatch_(p),
     match_tablettes: p => ga_matchTablettes_(p),

@@ -12,7 +12,6 @@ Object.assign(ctx, {
 ctx.Session.getScriptTimeZone = () => 'Europe/Paris';
 ctx.SpreadsheetApp.getActiveSpreadsheet = ctx.SpreadsheetApp.getActive;
 vm.runInContext(fs.readFileSync(DIR + '/CRM_Boutique_V3.gs', 'utf8'), ctx);
-vm.runInContext(fs.readFileSync(DIR + '/Cloture_Match.gs', 'utf8'), ctx);
 ['reconstruireSaisons', 'analyserProduits', 'mettreAJourDashboard', 'rafraichirSynthese_'].forEach(f => { ctx[f] = () => {}; });
 let ok = 0; const check = (c, m) => { assert(c, m); ok++; console.log('  ✓ ' + m); };
 

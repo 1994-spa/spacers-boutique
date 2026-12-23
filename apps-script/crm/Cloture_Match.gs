@@ -393,3 +393,13 @@ function cm_nomB_(b) { return b === 'B2' ? 'Boutique VIP' : 'Boutique GP'; }
 function cm_estDivers_(ref, produit) { return /^divers/i.test(String(ref || '').trim()) || /^divers/i.test(String(produit || '').trim()); }
 function cm_eur_(v) { return cm_r2_(v).toFixed(2).replace('.', ',') + ' €'; }
 function cm_signe_(v) { return (v > 0 ? '+' : '') + cm_eur_(v); }
+
+function cm_gardeComptage_() {
+  const ss = SpreadsheetApp.getActive(), pb = [], t = cm_lire_(ss, CM.TRF);
+  const fait = t.entetes.find(h => /^appliqu/i.test(h));
+  const att = t.lignes.filter(l => String(l['ID transfert'] || '').trim() && !(fait && String(l[fait] || '').trim())).length;
+  if (att) pb.push(att + ' transfert(s) GP ↔ VIP pas encore appliqué(s)');
+  const m = cm_matchEnCours_(ss, new Date());
+  if (m) pb.push('match en cours (' + m + ')');
+  if (pb.length) throw new Error('Comptage refusé — ' + pb.join(' · ') + '. Rien n\'a été enregistré.');
+}

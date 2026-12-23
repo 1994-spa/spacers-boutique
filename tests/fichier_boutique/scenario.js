@@ -44,10 +44,10 @@ console.log('1. Installation');
 const url = run('installerFichierBoutique()');
 const F = T.fichiers[T.props.FICHIER_BOUTIQUE_ID];
 check(!!F && /F1$/.test(url), 'classeur créé et identifiant mémorisé');
-check(['📖 LISEZ-MOI', '1_COMMANDE', '2_BOUTIQUE', '3_JOURNAL_VENTES', '4_TOP_VENTES', '5_APRES_MATCH'].every(n => F.getSheetByName(n)), 'les 6 onglets existent');
+check(['📖 LISEZ-MOI', '1_COMMANDE', 'COMPTAGE', '3_JOURNAL_VENTES', 'TOP VENTES', 'CAISSE'].every(n => F.getSheetByName(n)), 'les 6 onglets existent');
 check(!F.getSheetByName('Feuille 1'), 'feuille vide de départ supprimée');
 check(T.triggers.map(t => t.h).sort().join() === 'fb_surModification,majFichierBoutique', 'déclencheurs : modification + 10 min');
-const C = F.getSheetByName('1_COMMANDE'), B = F.getSheetByName('2_BOUTIQUE');
+const C = F.getSheetByName('1_COMMANDE'), B = F.getSheetByName('COMPTAGE');
 check(C.getLastRow() - 8 === 6, '6 articles actifs listés (l\'inactif « Maillot domicile » est exclu)');
 const lc = C.find(1, 'ECH-TU', 9);
 check(C.get(lc, 4) === 119 && C.get(lc, 5) === 16 && C.get(lc, 6) === 7 && C.get(lc, 7) === 142, 'écharpe : dépôt 119, GP 16, VIP 7, total 142 lus dans le CRM');
@@ -59,7 +59,7 @@ check(T.triggers.length === 2 && T.fichiers.F2 === undefined, 'réinstallation :
 console.log('1 bis. Mémos');
 {
   const memo = run('FB_MEMOS');
-  const att = { '1_COMMANDE': [14, 3], '2_BOUTIQUE': [17, 3], '3_JOURNAL_VENTES': [13, 0], '4_TOP_VENTES': [15, 0], '5_APRES_MATCH': [11, 0] };
+  const att = { '1_COMMANDE': [14, 3], 'COMPTAGE': [17, 3], '3_JOURNAL_VENTES': [13, 0], 'TOP VENTES': [15, 0], 'CAISSE': [11, 0] };
   const texte = sh => (sh.get(2, 1) + '\n' + sh.get(2, 4));
   const fusions2 = sh => sh.merges.filter(m => m.r === 2 || m.r + m.nr - 1 >= 2 && m.r <= 2);
   Object.keys(att).forEach(n => {
@@ -79,19 +79,19 @@ console.log('1 bis. Mémos');
   check(C.get(8, 1) === 'Réf.' && C.get(4, 1) === 'Saisi par :' && C.get(4, 4) === 'Fournisseur :' && C.get(4, 9) === 'N° de facture :' && C.find(1, 'ECH-TU', 9) === lc,
         '1_COMMANDE : en-tête en ligne 8, B4 / E4 / J4 et lignes d\'articles non décalés');
   check(B.get(8, 12) === 'Compté GP (0 si aucun)' && B.get(4, 15) === '✅ Valider →' && B.get(4, 17) === false && B.get(4, 8) === '' &&
-        B.get(4, 4) === '📝 Proposer le réassort →' && B.get(4, 12) === false, '2_BOUTIQUE : en-tête ligne 8, Valider en Q4 (hors des colonnes repliées), Proposer en L4');
-  const Ap0 = F.getSheetByName('5_APRES_MATCH');
+        B.get(4, 4) === '📝 Proposer le réassort →' && B.get(4, 12) === false, 'COMPTAGE : en-tête ligne 8, Valider en Q4 (hors des colonnes repliées), Proposer en L4');
+  const Ap0 = F.getSheetByName('CAISSE');
   check(Ap0.get(4, 1) === 'Match (liste) :' && Ap0.get(4, 4) === 'Ton prénom :' && Ap0.get(5, 1) === 'Commentaire :' &&
         Ap0.get(8, 7) === 'CB relevé TPE (ticket de fin)' && Ap0.get(8, 8) === 'Espèces comptées (SANS les 30 € du fond)',
-        '5_APRES_MATCH : libellés « Match (liste) » / « Ton prénom », colonnes TPE / espèces renommées, rien de décalé');
+        'CAISSE : libellés « Match (liste) » / « Ton prénom », colonnes TPE / espèces renommées, rien de décalé');
   // chaque libellé cité dans les mémos existe bien dans l'onglet
   const cite = (n, motif) => memo[n].join(' ').indexOf(motif) !== -1;
   check(cite('1_COMMANDE', '« ➕ Reçu (quantité) »') && run('FB.CDE_COLS').indexOf('➕ Reçu (quantité)') !== -1 && cite('1_COMMANDE', '« Prix d\'achat HT (facture) »') && run('FB.CDE_COLS').indexOf('Prix d\'achat HT (facture)') !== -1,
         '1_COMMANDE : libellés du mémo = colonnes réelles');
   check(['Compté GP (0 si aucun)', 'Compté dépôt (0 si aucun)', '➡️ Pièces à AJOUTER en GP (prises au dépôt)'].every(x => run('FB.BTQ_COLS').indexOf(x) !== -1) &&
-        cite('2_BOUTIQUE', '« Pièces à AJOUTER en GP »') && cite('2_BOUTIQUE', 'L4') && cite('2_BOUTIQUE', '(Q4)') && cite('2_BOUTIQUE', 'TÉMOIN') &&
-        cite('5_APRES_MATCH', 'LE SOIR DU MATCH') && cite('5_APRES_MATCH', 'D177 2668544-001 = GP'),
-        '2_BOUTIQUE : libellés et cases du mémo = onglet réel');
+        cite('COMPTAGE', '« Pièces à AJOUTER en GP »') && cite('COMPTAGE', 'L4') && cite('COMPTAGE', '(Q4)') && cite('COMPTAGE', 'TÉMOIN') &&
+        cite('CAISSE', 'LE SOIR DU MATCH') && cite('CAISSE', 'D177 2668544-001 = GP'),
+        'COMPTAGE : libellés et cases du mémo = onglet réel');
   // idempotence : reconstruire deux fois ne crée ni fusion en double ni erreur ; une ancienne consigne A2 non fusionnée est remplacée
   const J0 = F.getSheetByName('3_JOURNAL_VENTES');
   J0.merges = J0.merges.filter(m => m.r !== 2); J0.getRange('A2').setValue('Automatique, depuis le CRM : rien à saisir.');
@@ -152,11 +152,11 @@ check(ctx.__actif === crm, 'classeur actif rétabli sur le CRM');
 ctx.__actif = null;
 
 // ---------- 3. Inventaire et préparation des boutiques (fichier unique, 25/11) ----------
-console.log('3. Inventaire et préparation (2_BOUTIQUE, mode complet)');
+console.log('3. Inventaire et préparation (COMPTAGE, mode complet)');
 check(B.get(8, 12) === 'Compté GP (0 si aucun)' && B.get(8, 13) === 'Compté VIP (0 si aucun)' && B.get(8, 14) === 'Compté dépôt (0 si aucun)' &&
       B.get(8, 15) === '➡️ Pièces à AJOUTER en GP (prises au dépôt)' && B.get(8, 16) === '➡️ Pièces à AJOUTER en VIP (prises au dépôt)' && B.get(8, 17) === 'Résultat',
       'colonnes jaunes : « Compté … (0 si aucun) » GP / VIP / dépôt, puis « Pièces à AJOUTER en GP / VIP (prises au dépôt) », puis Résultat');
-check(/BOUTIQUES GP \/ VIP ET DÉPÔT/.test(B.get(1, 1)) && !/En boutique/.test(B.get(2, 4)) && /INVENTAIRE COMPLET/.test(B.get(2, 4)) && /ORDRE : 1\) compte SANS rien déplacer/.test(B.get(2, 4)),
+check(/^COMPTAGE/.test(B.get(1, 1)) && !/En boutique/.test(B.get(2, 4)) && /inventaire complet/.test(B.get(2, 4)) && /étape 1, sans rien déplacer/.test(B.get(2, 4)),
       'titre et mémo du mode complet (inventaire complet, ordre comptage puis déplacement)');
 { const gc = (B.groupes || []).filter(g => g.sens === 'colonne');
   check(gc.length === 1 && gc[0].debut === 7 && gc[0].nb === 5 && gc[0].replie, 'colonnes grises G–K groupées et repliées à la création'); }
@@ -249,7 +249,7 @@ check(jr > 0 && Jn.get(jr, 8) === 3 && Jn.get(jr, 3) === 'GP', 'retrait add-on :
 const jd = Jn.find(6, 'Divers – porte-clés', 6);
 check(jd > 0 && Jn.get(jd, 5) === 'DIVERS' && Jn.get(jd, 13) === 'article hors catalogue', 'vente « Divers » reconnue, sans fausse alerte');
 check(String(Jn.get(3, 1)).indexOf('pas encore synchronisées : 1 article(s) VIP') !== -1, 'bandeau : 1 vente VIP pas encore synchronisée');
-const Tp = F.getSheetByName('4_TOP_VENTES');
+const Tp = F.getSheetByName('TOP VENTES');
 check(Tp.get(6, 2) === 'Écharpe' && Tp.get(6, 3) === 8 && Tp.get(6, 4) === 6 && Tp.get(6, 5) === 2 && Tp.get(6, 6) === 3, 'top 1 : écharpe 8 vendues (6 GP, 2 VIP) + 3 add-ons');
 const be2 = B.find(1, 'ECH-TU', 9);
 check(B.get(be2, 7) === 6 && B.get(be2, 8) === 2 && B.get(be2, 9) === 3, 'boutique : vendu GP 6, VIP 2, add-ons 3 au dernier match');
@@ -263,7 +263,7 @@ check(B.get(bmap2, 10) === '', 'maillot partenaire (VIP seulement) : jamais prop
 check(String(B.get(bbon, 10)).indexOf('🔁') === -1, 'bonnet jamais en boutique : rien proposé');
 check(T.props.FB_ALERTE_EMAIL === 'carpreau.elise@gmail.com', 'adresse d\'alerte d\'Élise réglée à l\'installation');
 check(T.mails.length === 0, 'pas d\'alerte tant qu\'une tablette n\'a pas synchronisé');
-// 26/11 (A1) : vente VIP pas encore arrivée → toute validation de 2_BOUTIQUE refusée, rien enregistré, rien vidé
+// 26/11 (A1) : vente VIP pas encore arrivée → toute validation de COMPTAGE refusée, rien enregistré, rien vidé
 {
   const nbMv = MV.getLastRow(), avant = JSON.stringify(stock('ECH-TU')), res0 = B.get(be2, 17);
   B.getRange('B4').setValue('Élise'); B.getRange(be2, 12).setValue(5); B.getRange(be2, 15).setValue(2);
@@ -306,8 +306,8 @@ check(B.get(be2, 15) === '' && B.get(be2, 16) === '', 'recocher « Proposer » :
 check(stock('ECH-TU').B1 === 20, 'stock écharpe inchangé');
 
 // ---------- 6. Contrôle de caisse ----------
-console.log('6. Caisse (5_APRES_MATCH)');
-const Ap = F.getSheetByName('5_APRES_MATCH');
+console.log('6. Caisse (CAISSE)');
+const Ap = F.getSheetByName('CAISSE');
 check(Ap.get(4, 2) === match, 'match proposé par défaut : le dernier');
 check(Ap.get(9, 3) === 149.4 && Ap.get(9, 4) === 144.4 && Ap.get(9, 5) === 5 && Ap.get(9, 6) === 1, 'GP : CA 149,40 € dont CB 144,40 €, espèces 5 €, 1 offert');
 check(Ap.get(10, 3) === 45 && Ap.get(10, 5) === 30 && Ap.get(10, 4) === 15, 'VIP : 45 € dont 30 € en espèces et 15 € en CB');
@@ -351,23 +351,22 @@ run(`ScriptApp.newTrigger('eb_simuler').create()`);
 run('installerFichierBoutique()');
 check(T.triggers.some(t => t.h === 'eb_simuler') && T.triggers.filter(t => /^fb_surModification|majFichierBoutique$/.test(t.h)).length === 2, 'installerFichierBoutique ne touche pas aux autres déclencheurs');
 { const N = F.getSheetByName('📖 LISEZ-MOI'); const txt = Array.from({ length: 60 }, (_, i) => N.get(i + 1, 1)).join('\n');
-  check(N.getRange('A1').getNote() === 'fb-notice-v5-revue' && /INVENTAIRE ET PRÉPARATION DU MATCH/.test(txt) && /MÉMO en haut/.test(txt) && !/En boutique|eb_simuler/.test(txt), 'notice v5 : renvoi aux mémos, inventaire complet + répartition, plus de renvoi à « En boutique »');
-  check(!/CRM/.test(txt) && /PETIT LEXIQUE\nTPE = terminal carte bancaire\.\nAdd-on = .*\n« Synchroniser tout » = .*\nRéassort = /.test(txt), 'notice v5 : plus de « CRM », lexique de 4 lignes (TPE, add-on, Synchroniser tout, réassort)');
-  check(/Pièces à AJOUTER en GP \(prises au dépôt\)/.test(txt) && /Compté GP \(0 si aucun\)/.test(txt) && /Prix d'achat HT \(facture\)/.test(txt) && /Méline/.test(txt) &&
-        /Aucun échange de taille ni retour au stand/.test(txt) && /enveloppe signée/.test(txt) && /témoin/.test(txt), 'notice v5 : nouveaux libellés, espèces le soir même à deux, pas d\'échange au stand, inventaire avec témoin'); }
+  check(T.props.FB_NOTICE_VERSION === 'fb-notice-v6-trois-metiers' && N.getRange('A1').getNote() === '' && N.getLastRow() <= 30, 'notice v6 : une page (30 lignes au plus), sans note technique');
+  check(/JE PASSE LES COMMANDES/.test(txt) && /JE TIENS LA BOUTIQUE/.test(txt) && /JE SUIS LES FINANCES/.test(txt) && !/CRM|En boutique|1_COMMANDE|2_BOUTIQUE|5_APRES/.test(txt), 'notice v6 : trois métiers, noms d\'onglets actuels');
+  check(/échange de taille/.test(txt) && /Synchroniser tout/.test(txt) && /Mettre à jour le catalogue/.test(txt), 'notice v6 : règles gardées (échange, synchro avant, catalogue après)'); }
 
 // ---------- 8. Passage de la disposition du 24/11 (« En boutique ») au mode complet ----------
-console.log('8. Mise à jour d\'un onglet 2_BOUTIQUE de la version du 24/11');
-{ const Bo = F.getSheetByName('2_BOUTIQUE');
+console.log('8. Mise à jour d\'un onglet COMPTAGE de la version du 24/11');
+{ const Bo = F.getSheetByName('COMPTAGE');
   Bo.getRange(8, 12).setValue('Compté dépôt'); Bo.getRange(8, 13).setValue('➡️ Sortir du dépôt vers GP (ajout)');
   Bo.getRange(8, 14).setValue('➡️ Sortir du dépôt vers VIP (ajout)'); Bo.getRange(8, 15).setValue('Résultat');
   Bo.getRange(8, 16).setValue(''); Bo.getRange(8, 17).setValue(''); }
 run('majFichierBoutique()');
-const B2n = F.getSheetByName('2_BOUTIQUE');
+const B2n = F.getSheetByName('COMPTAGE');
 check(B2n.get(8, 12) === 'Compté GP (0 si aucun)' && B2n.get(8, 14) === 'Compté dépôt (0 si aucun)' && B2n.get(8, 17) === 'Résultat' && B2n.find(1, 'ECH-TU', 9) > 0, 'ancien onglet refait automatiquement avec les colonnes du mode complet');
 
 // ---------- 9. Renommage simple d'en-tête (1_COMMANDE) : saisies gardées ----------
-console.log('9. Renommages et match de 5_APRES_MATCH');
+console.log('9. Renommages et match de CAISSE');
 {
   const C0 = F.getSheetByName('1_COMMANDE');
   C0.getRange(8, 13).setValue('Prix d\'achat HT (si différent)'); C0.getRange(8, 10).setValue('Prix d\'achat HT (CRM)');
@@ -380,22 +379,22 @@ console.log('9. Renommages et match de 5_APRES_MATCH');
   C1.getRange(l, 12).setValue(''); C1.getRange('E4').setValue('');
   // groupes non empilés après plusieurs passages
   run('majFichierBoutique()'); run('installerFichierBoutique()');
-  const Bx = F.getSheetByName('2_BOUTIQUE');
+  const Bx = F.getSheetByName('COMPTAGE');
   check((Bx.groupes || []).filter(g => g.sens === 'colonne').length === 1 && (Bx.groupes || []).filter(g => g.sens === 'ligne').length === 1 &&
-        ['1_COMMANDE', '3_JOURNAL_VENTES', '4_TOP_VENTES', '5_APRES_MATCH'].every(n => (F.getSheetByName(n).groupes || []).length === 1), 'groupes créés une seule fois (pas d\'empilement)');
+        ['1_COMMANDE', '3_JOURNAL_VENTES', 'TOP VENTES', 'CAISSE'].every(n => (F.getSheetByName(n).groupes || []).length === 1), 'groupes créés une seule fois (pas d\'empilement)');
   const gc = Bx.groupes.find(g => g.sens === 'colonne'); gc.replie = false;     // Élise déplie G–K
   run('majFichierBoutique()');
   check(gc.replie === false, 'colonnes G–K dépliées par Élise : pas repliées de nouveau');
-  // 5_APRES_MATCH : B4 suit le dernier match une fois le précédent contrôlé
-  const Ap = F.getSheetByName('5_APRES_MATCH');
+  // CAISSE : B4 suit le dernier match une fois le précédent contrôlé
+  const Ap = F.getSheetByName('CAISSE');
   Ap.getRange(9, 7, 2, 2).clearContent(); Ap.getRange('B5').clearContent();
   const d2 = new Date(Date.now() + 2 * 86400000);
   V.appendRow([d2, 'tablette', 'sess_n1', '', 'Écharpe', '', 1, 15, 15, "Spacer's vs Nice", 'B1', '2026-2027', 'CB']);
   run('majFichierBoutique()');
-  check(Ap.get(4, 2) === "Spacer's vs Nice", '5_APRES_MATCH : Paris déjà contrôlé → B4 passe tout seul au dernier match (Nice)');
+  check(Ap.get(4, 2) === "Spacer's vs Nice", 'CAISSE : Paris déjà contrôlé → B4 passe tout seul au dernier match (Nice)');
   Ap.getRange('B4').setValue(match); Ap.getRange(9, 7).setValue(10);
   run('majFichierBoutique()');
-  check(Ap.get(4, 2) === match, '5_APRES_MATCH : saisie en cours → le match choisi n\'est pas changé');
+  check(Ap.get(4, 2) === match, 'CAISSE : saisie en cours → le match choisi n\'est pas changé');
 }
 
 console.log('\n' + ok + ' contrôles OK');

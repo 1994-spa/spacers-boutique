@@ -58,6 +58,7 @@ const SI = {
 /* =============================== INSTALLATION =============================== */
 
 function installerSaisieInventaire() {
+  sb_refusInventaire_();
   const id = si_idInventaire_();
   const inv = SpreadsheetApp.openById(id);
   ScriptApp.getProjectTriggers().forEach(t => {
@@ -340,6 +341,7 @@ function si_construirePreparation_(inv) {
 
 /** Applique les saisies jaunes au CRM. Chaque ligne est contrôlée avant d'être appliquée. */
 function si_validerPreparation_(inv, sh) {
+  sb_refusInventaire_();
   const auteur = String(sh.getRange('B4').getValue()).trim();
   if (!auteur) throw new Error('Indiquez votre nom en B4, puis cochez à nouveau « Valider ».');
   const fournisseur = String(sh.getRange('E4').getValue()).trim();
@@ -751,6 +753,7 @@ function si_resetBoutiques_(shP) {
 
 /** Enregistre le contrôle : écarts de stock → CRM, caisse → 25_CONTROLES_CAISSE, rapport par mail. */
 function si_validerControle_(inv, sh) {
+  sb_refusInventaire_();
   const match = String(sh.getRange('B4').getValue()).trim();
   const auteur = String(sh.getRange('E4').getValue()).trim();
   if (!match) throw new Error('Choisissez le match en B4.');

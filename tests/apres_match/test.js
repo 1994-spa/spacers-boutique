@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const { creerContexte } = require('../fichier_boutique/harnais');
 const T = creerContexte(), { ctx, crm } = T;
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../../apps-script/crm/Saisie_Inventaire.gs'), 'utf8'), ctx);
+vm.runInContext('sb_refusInventaire_ = function () {};', ctx);   // 23/12/2026 : ancien écran de l'Inventaire, bloqué en ligne ; son calcul reste testé
 let ok = 0; const check = (c, m) => { assert(c, m); ok++; console.log('  ✓ ' + m); };
 const P = crm.insertSheet('03_PRODUITS');
 P.appendRow(['produit', 'categorie', 'prix_vente', 'cout', 'stock_B1', 'stock_B2', 'actif', 'ref_boutique', 'modele', 'taille', 'seuil_alerte', 'stock_R']);

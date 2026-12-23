@@ -94,6 +94,7 @@ function rc_simuler() {
 
 /** Application réelle, après sauvegarde et confirmation. */
 function rc_appliquer() {
+  sb_refusInventaire_();
   const ui = SpreadsheetApp.getUi();
   const apercu = rc_executer_(false);
   if (!apercu.mvts) { ui.alert('Rien à recaler.' + (apercu.ignorees.length ? '\n\nIgnorées :\n' + apercu.ignorees.join('\n') : '')); return; }
