@@ -566,7 +566,7 @@ function vCloture() {
   const ok = (b, t) => '<span class="chip ' + (b ? 'good' : 'warn') + '">' + (b ? '✓ ' : '⚠ ') + t + '</span>';
   return '<div class="card"><h2>🔒 Clôture de saison</h2><p class="lead">Une fois par an, au 30 juin (ou à la demande de l\'expert-comptable). Elle photographie le stock valorisé au coût d\'achat moyen et récapitule les dons et cadeaux de l\'exercice. Le tout part par mail à l\'expert-comptable. Rien n\'est remis à zéro : la saison suivante repart du stock compté.</p>' +
     '<div class="steps" style="margin-bottom:16px">' +
-      '<div class="step"><span class="num">1</span><span><b>Synchroniser les tablettes</b><span>« Synchroniser tout » sur chaque tablette, après le dernier match.</span></span></div>' +
+      '<div class="step"><span class="num">1</span><span><b>Envoyer les ventes des tablettes</b><span>« Envoyer toutes les ventes » sur chaque tablette, après le dernier match.</span></span></div>' +
       '<button type="button" class="step" data-tab="inventaire"><span class="num">2</span><span><b>Compter les 3 lieux</b><span>Inventaire : Dépôt, puis GP, puis VIP. Valider chacun.</span></span></button>' +
       '<div class="step"><span class="num">3</span><span><b>Vérifier</b><span>' + ok(!neg.length, neg.length ? neg.length + ' stock(s) négatif(s)' : 'aucun stock négatif') + ' ' + ok(!sansCout.length, sansCout.length ? sansCout.length + ' article(s) sans coût' : 'tous les coûts connus') + '</span></span></div>' +
       '<div class="step"><span class="num">4</span><span><b>Envoyer la clôture</b><span>Ci-dessous.</span></span></div></div>' +
