@@ -1666,6 +1666,7 @@ function chQty(k,d){
   }
   it.qty+=d;
   if(it.qty<=0)delete pan[k];
+  if(lacherBillet())toast('Panier vide : rescanne la carte si c\'est le même client',3500);
   rGrid();rPan();
 }
 const qtePan=id=>Object.values(pan).filter(i=>i.id===id).reduce((s,i)=>s+i.qty,0);
@@ -2597,7 +2598,7 @@ function ouvrirRetrait(r,parNom){
   if(navigator.vibrate)navigator.vibrate(retReste(r).length?60:[40,60,40]);
   $('ov-ret').classList.add('on');rRetrait();
 }
-function fermerRetrait(){$('ov-ret').classList.remove('on');_retCour=null;_retEtape='fiche';lacherBillet();}
+function fermerRetrait(){$('ov-ret').classList.remove('on');_retCour=null;_retEtape='fiche';if(pendV)delete pendV.vu;lacherBillet();}
 // Panier vide après un retrait : la carte ne reste pas reliée, sinon le client suivant aurait sa remise
 function lacherBillet(){if(!sess||!billet||Object.keys(pan).length)return false;billet=null;rPan();return true;}
 function retOptions(it){
@@ -2692,7 +2693,7 @@ async function validerRetrait(){
     const {ss,...brut}=p;await dPut('produits',brut);}
   await dPut('config',RET);
   if(navigator.vibrate)navigator.vibrate(120);
-  fermerRetrait();if(sess)rGrid();rRetSyn();
+  const vu=pendV?pendV.vu:undefined;fermerRetrait();if(pendV&&vu!==undefined&&demiEch)pendV.vu=vu;if(sess)rGrid();rRetSyn();
   toast('✓ Remis, rien à encaisser.'+(sess&&!Object.keys(pan).length?' Il achète aussi ? Rescanne sa carte.':''),4000);
   envoyerRemises(true);
   if(demiEch&&await demander('Une écharpe est encore au panier','Elle serait payée en plus de celle que tu viens de remettre.','C\'est la même : l\'enlever','Il en achète une autre',true))enleverEcharpe();
