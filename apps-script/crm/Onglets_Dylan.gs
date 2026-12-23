@@ -30,21 +30,21 @@ const DY = {
   ORDRE_CAT: ['Maillots', 'Shorts', 'T-shirts', 'Polos', 'Sweats', 'Accessoires'],
   NUIT: '#0b1f3a', JAUNE: '#fff2cc', GRIS: '#eef1f5', BLEU: '#dcebfa', ORANGE: '#fde9d9',
   CDE_HDR: 6, CDE_LIGNES: 200,
-  CDE_DEBUT: ['Commande', 'Date de la commande', 'Fournisseur', 'Produit'],
+  CDE_DEBUT: ['Commande', 'Date', 'Fournisseur', 'Produit'],
   CDE_FIN: ['Total', 'Prix HT la pièce', 'N° de facture', 'Saisi par', '✅ Reçu au dépôt', 'Statut'],
   SOR_HDR: 6, SOR_LIGNES: 10,
-  SOR_COLS: ['Date', 'Pris dans', 'Produit', 'Taille', 'Qté', 'Motif', 'Bénéficiaire', 'Occasion (obligatoire)',
+  SOR_COLS: ['Date', 'Pris dans', 'Produit', 'Taille', 'Qté', 'Motif', 'Bénéficiaire', 'Occasion (sauf casse)',
              'Saisi par', '✅ Valider', 'Résultat'],
   VERT: '#e6f4ea', ROSE: '#fde2e1', VIOLET: '#e9e3fb',
   NOUVEAU: '➕ Nouveau produit',
   REGUL: '🧾 Déjà en stock, il manque la facture. Remplis les cases jaunes, puis coche.',
   MATCHS_COUVERTS: 4,   // À COMMANDER : de quoi tenir 4 matchs au rythme de la saison
-  CDE_AIDE: { A2: '1. TU COMMANDES : une ligne par produit. Nom de la commande (exemple : Boutique #3), date, fournisseur, quantités par taille.',
-              A3: '2. C\'EST LIVRÉ : écris le prix HT, le n° de facture et ton prénom, puis coche « ✅ Reçu au dépôt ».',
-              A5: '3. LIVRÉ EN PARTIE : remplace les quantités par ce qui est arrivé, puis coche. Le reste revient sur une nouvelle ligne. Erreur de frappe ? Ajoute « corrigé » au nom en colonne A.' },
+  CDE_AIDE: { A2: 'JE COMMANDE : une ligne par produit. Nom de la commande (exemple : Boutique #3), date, fournisseur, quantités.',
+              A3: 'C\'EST LIVRÉ : prix HT, n° de facture, prénom, puis coche « ✅ Reçu au dépôt ».',
+              A5: 'Il en manque ? Écris ce qui est arrivé, puis coche : le reste revient tout seul. Erreur de frappe ? Ajoute « corrigé » au nom, colonne A.' },
   JRN_AIDE: { A2: 'Une VENTE ne s\'écrit jamais ici : elle arrive toute seule de la tablette (tableau du bas).',
-              A3: '① CADEAU, LOT, CASSE : une ligne par article. Remplis tout, écris ton prénom, puis coche « ✅ Valider ».',
-              A5: 'Le stock baisse en 1 à 2 minutes et la ligne se vide. Démarque = casse, perte ou vol : bénéficiaire et occasion peuvent rester vides.' },
+              A3: '① CADEAU, LOT, CASSE : une ligne par article. Remplis les cases jaunes, ton prénom, puis coche « ✅ Valider ».',
+              A5: 'Le stock baisse en 1 à 2 minutes et la ligne se vide. Démarque = casse, perte ou vol : là seulement, laisse vides le bénéficiaire et l\'occasion.' },
   JRN_LARGEURS: [105, 150, 185, 100, 85, 170, 110, 110, 75, 75, 220, 330],
   CDE_LARGEURS: [115, 82, 100, 195],
   JRN_COLS: ['Date', 'Match / occasion', 'Lieu', 'Type', 'Réf.', 'Article', 'Taille', 'Qté', 'PU TTC', 'CA TTC',
@@ -437,7 +437,7 @@ function dy_statuts_(sh) {
       if (corrige) { r[0] = String(r[0]).replace(/\s*\(?corrig[ée]+\)?\s*/i, ' ').trim(); sh.getRange(L0 + i, 1).setValue(r[0]); }
       const base = corrige || (mem.p && mem.p !== lib) ? null : (mem.c || mem.r);
       if (base) cde = cde.map((q, k) => Math.max(q, Number(base[k]) || 0));
-      const m = lib && somme(cde) ? JSON.stringify(Object.assign({ c: cde, p: lib }, mem.i ? { i: mem.i } : {})) : '';
+      const m = lib && somme(cde) ? JSON.stringify(Object.assign({ c: cde, p: lib }, mem.i ? { i: mem.i } : {}, mem.s ? { s: 1 } : {})) : '';
       if (m !== String(r[nbC] || '')) sh.getRange(L0 + i, nbC + 1).setValue(m);
     } else if (/^✅/.test(st)) {   // ligne enregistrée : produit, quantités, prix et facture ne bougent plus
       const ici = dy_etatLigne_(r);
@@ -535,7 +535,7 @@ function dy_recevoir_(r, C) {
   const x = dy_lireLigne_(r, C);
   dy_avecAuteur_(x.qui, () => dy_sur_(() => enregistrerReception({
     lignes: x.lignes.map(l => ({ ref: l.ref, R: l.q })), prix_achat: x.prix, reference: x.fact, fournisseur: String(r[2]).trim(),
-    deuxieme: /2\s*e(me)?\s+livraison/i.test(String(r[0]))
+    deuxieme: !!dy_memoire_(r[dy_colsCommande_().length]).s || /2\s*e(me)?\s+livraison/i.test(String(r[0]))
   })));
   return 'Reçu le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') + ' par ' + x.qui + ' : '
     + x.total + ' pièce(s) entrée(s) au dépôt (facture ' + x.fact + ')';
@@ -566,6 +566,7 @@ function dy_reste_(sh, r, ligne, regul) {
     if (libre < 0) return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : plus de ligne libre, note le reste';
     sh.getRange(L0 + libre, 1, 1, k0 + nT).setValues([[r[0], r[1], r[2], r[3]].concat(reste.map(q => q || ''))]);
     if (regul) sh.getRange(L0 + libre, nbC).setValue(DY.REGUL);
+    else sh.getRange(L0 + libre, nbC + 1).setValue(JSON.stringify({ c: reste, p: String(r[3] || '').trim(), s: 1 }));
     return (regul ? ' · facture partielle' : ' · livraison partielle') + ' : le reste (' + n + ' sur ' + total + ') est ligne ' + (L0 + libre) + (regul ? '' : ', efface-la s\'il ne viendra pas');
   } catch (e) { return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : note le reste sur une nouvelle ligne'; }
 }

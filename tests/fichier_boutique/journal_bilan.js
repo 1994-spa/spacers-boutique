@@ -87,8 +87,10 @@ const sommeBilan = Math.round(D.matchs.reduce((s, m) => s + m.bilan.GP + m.bilan
 check(sommeBilan === totalSaison && totalSaison === Math.round((28.5 + 31.5 + 10 + 8 + 15 + 14.25 + 10 + 525) * 100) / 100,
       'somme des « CA total » du bilan (' + sommeBilan + ' €) = CA caisse saison du journal (' + totalSaison + ' €)');
 const pl = D.matchs.find(x => x.match === "Spacer's vs Plessis");
-check(pl.VIP.ca === 0 && pl.GP.ca === 8 && D.matchs.find(x => x.match === "Spacer's vs Tours").VIP.ca === 15,
-      'contrôle de caisse (CAISSE) : tablettes seulement — Plessis VIP 0 € (reprise hors caisse), Tours VIP 15 €');
+console.log(JSON.stringify(pl.VIP), JSON.stringify(pl.GP), JSON.stringify(pl.bilan));
+check(pl.VIP.ca === pl.bilan.VIP && pl.VIP.main === pl.bilan.VIP && fb2(pl.VIP.cb + pl.VIP.esp + pl.VIP.doute) === fb2(pl.VIP.ca) && pl.GP.ca === 8 && D.matchs.find(x => x.match === "Spacer's vs Tours").VIP.ca === 15,
+      'contrôle de caisse (CAISSE) : ventes notées à la main au stand comprises, « à confirmer » à part');
+function fb2(v) { return Math.round(v * 100) / 100; }
 check(D.dernierMatch === "Spacer's vs Tours" && Object.keys(D.nonSync).length === 0, 'dernier match (Tours) et rapprochement 21_LIGNES_LIVE inchangés par la reprise');
 const top = D.top.find(t => t.article === 'Écharpe');
 check(top.vip === 1 + 1 + 2 && top.gp === 3, 'top ventes écharpe : VIP 4 (1 tablette + 3 reprises), GP 3');

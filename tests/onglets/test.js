@@ -182,7 +182,7 @@ const NT = crm.getSheetByName('26c_NOTES_TABLETTE'); check(NT && NT.get(1, 1) ==
 run('majFichierBoutique()'); run('fb_activerCRM_()'); run('dy_tourner_(false)');
 const f3 = texte('FINANCES', 11);
 check(/Caisse jamais comptée : Sète VIP\|15/.test(f3), 'vente VIP notée à la main : comptée dans « Caisse jamais comptée »');
-check(/Spacer's vs Nice\|70\|0\|\|70\|11.67\|58.33/.test(f3), 'encaissements : CB, espèces, TVA et HT par match');
+check(/Spacer's vs Nice\|70\|0\|\|\|70\|11.67\|58.33/.test(f3), 'encaissements : CB, espèces, TVA et HT par match');
 check(/Écharpe\|05\/12\/2026\|1\|5\|.*Demi-abonnement/.test(f3), 'écharpe du demi-abonné : dans les cadeaux, plus dans les ventes Tickie');
 check(/offert\|.*demi-abonné/.test(texte('JOURNAL', 12)), 'JOURNAL : écharpe « offerte », pas « payée en ligne »');
 check(/^✏ À régler/.test(K.get(7, 1)) && /Relais Marie/.test(K.get(28, 3)), 'CAISSE : phrase « quoi faire » et notes des tablettes');

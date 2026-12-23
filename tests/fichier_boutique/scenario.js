@@ -88,8 +88,8 @@ console.log('1 bis. Mémos');
   const cite = (n, motif) => memo[n].join(' ').indexOf(motif) !== -1;
   check(cite('1_COMMANDE', '« ➕ Reçu (quantité) »') && run('FB.CDE_COLS').indexOf('➕ Reçu (quantité)') !== -1 && cite('1_COMMANDE', '« Prix d\'achat HT (facture) »') && run('FB.CDE_COLS').indexOf('Prix d\'achat HT (facture)') !== -1,
         '1_COMMANDE : libellés du mémo = colonnes réelles');
-  check(['Compté GP (0 si aucun)', 'Compté dépôt (0 si aucun)', '➡️ Pièces à AJOUTER en GP (prises au dépôt)'].every(x => run('FB.BTQ_COLS').indexOf(x) !== -1) &&
-        cite('COMPTAGE', '« Pièces à AJOUTER en GP »') && cite('COMPTAGE', 'L4') && cite('COMPTAGE', '(Q4)') && cite('COMPTAGE', 'TÉMOIN') &&
+  check(['Compté GP (0 si aucun)', 'Compté dépôt (0 si aucun)', '➡️ AJOUTER en GP'].every(x => run('FB.BTQ_COLS').indexOf(x) !== -1) &&
+        cite('COMPTAGE', '« AJOUTER en GP »') && cite('COMPTAGE', 'L4') && cite('COMPTAGE', '(Q4)') && cite('COMPTAGE', 'TÉMOIN') &&
         cite('CAISSE', 'LE SOIR DU MATCH') && cite('CAISSE', '8544-001 = GP'),
         'COMPTAGE : libellés et cases du mémo = onglet réel');
   // idempotence : reconstruire deux fois ne crée ni fusion en double ni erreur ; une ancienne consigne A2 non fusionnée est remplacée
@@ -154,7 +154,7 @@ ctx.__actif = null;
 // ---------- 3. Inventaire et préparation des boutiques (fichier unique, 25/11) ----------
 console.log('3. Inventaire et préparation (COMPTAGE, mode complet)');
 check(B.get(8, 12) === 'Compté GP (0 si aucun)' && B.get(8, 13) === 'Compté VIP (0 si aucun)' && B.get(8, 14) === 'Compté dépôt (0 si aucun)' &&
-      B.get(8, 15) === '➡️ Pièces à AJOUTER en GP (prises au dépôt)' && B.get(8, 16) === '➡️ Pièces à AJOUTER en VIP (prises au dépôt)' && B.get(8, 17) === 'Résultat',
+      B.get(8, 15) === '➡️ AJOUTER en GP' && B.get(8, 16) === '➡️ AJOUTER en VIP' && B.get(8, 17) === 'Résultat',
       'colonnes jaunes : « Compté … (0 si aucun) » GP / VIP / dépôt, puis « Pièces à AJOUTER en GP / VIP (prises au dépôt) », puis Résultat');
 check(/^COMPTAGE/.test(B.get(1, 1)) && !/En boutique/.test(B.get(2, 4)) && /inventaire complet/.test(B.get(2, 4)) && /étape 1, sans rien déplacer/.test(B.get(2, 4)),
       'titre et mémo du mode complet (inventaire complet, ordre comptage puis déplacement)');

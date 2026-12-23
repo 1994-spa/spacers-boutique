@@ -6,6 +6,7 @@ const DIR = process.argv[2] || require('path').join(__dirname, '../../apps-scrip
 function colNum(l) { let n = 0; for (const ch of l) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 function parseA1(a) {
   const [p1, p2] = a.split(':');
+  if (/^[A-Z]+:[A-Z]+$/.test(a)) return [2, colNum(p1), 1, colNum(p2) - colNum(p1) + 1];   // colonnes entières : seul le format compte ici
   const f = x => { const m = /^([A-Z]+)(\d+)$/.exec(x); return [Number(m[2]), colNum(m[1])]; };
   const [r1, c1] = f(p1); const [r2, c2] = p2 ? f(p2) : [r1, c1];
   return [r1, c1, r2 - r1 + 1, c2 - c1 + 1];

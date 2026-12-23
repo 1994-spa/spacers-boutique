@@ -20,21 +20,22 @@ const FI = {
 function fi_calculer_(D, e, tva) {
   const r2 = v => Math.round((Number(v) || 0) * 100) / 100, num = v => Number(v) || 0;
   const cout = {}; D.produits.forEach(x => { cout[x.ref] = x.cout; });
-  const m = {}, aConfirmer = { n: 0, ca: 0 };
+  const attente = [], m = {}, aConfirmer = { n: 0, ca: 0 };
   D.journal.forEach(j => {
-    if (/add-on/i.test(j.type)) return;
     const k = j.match || 'Hors match';
-    const o = m[k] = m[k] || { match: k, d: j.d, gp: 0, vip: 0, autre: 0, caCout: 0, cout: 0, caSans: 0, cb: 0, esp: 0, div: 0 };
+    if (/add-on/i.test(j.type)) { if (m[k] && !j.demi) m[k].addons += num(j.q); else if (!j.demi) attente.push(j); return; }
+    const o = m[k] = m[k] || { match: k, d: j.d, gp: 0, vip: 0, autre: 0, caCout: 0, cout: 0, caSans: 0, cb: 0, esp: 0, div: 0, fact: 0, addons: 0 };
     if (j.d && (!o.d || j.d > o.d)) o.d = j.d;
     if (/offert/i.test(j.type)) return;
     const ca = num(j.ca);
     o[j.boutique === 'GP' ? 'gp' : (j.boutique === 'VIP' ? 'vip' : 'autre')] += ca;
     if (cout[j.ref] > 0) { o.caCout += ca / (1 + tva); o.cout += num(j.q) * cout[j.ref]; } else o.caSans += ca;
-    if (/^cb|carte/i.test(j.paiement)) o.cb += ca; else if (/esp/i.test(j.paiement)) o.esp += ca; else o.div += ca;
+    if (/^cb|carte/i.test(j.paiement)) o.cb += ca; else if (/esp/i.test(j.paiement)) o.esp += ca; else if (/confirmer/i.test(j.paiement)) o.div += ca; else o.fact += ca;
     if (/confirmer/i.test(j.paiement)) { aConfirmer.n++; aConfirmer.ca += ca; }
   });
   const ligne = o => ({ match: o.match, d: o.d, gp: r2(o.gp), vip: r2(o.vip), autre: r2(o.autre), total: r2(o.gp + o.vip + o.autre), cout: r2(o.cout),
-    marge: o.caCout - o.cout, taux: o.caCout ? (o.caCout - o.cout) / o.caCout : '', caSans: r2(o.caSans), caCout: o.caCout, cb: r2(o.cb), esp: r2(o.esp), div: r2(o.div) });
+    marge: o.caCout - o.cout, taux: o.caCout ? (o.caCout - o.cout) / o.caCout : '', caSans: r2(o.caSans), caCout: o.caCout, cb: r2(o.cb), esp: r2(o.esp), div: r2(o.div), fact: r2(o.fact), addons: o.addons });
+  attente.forEach(j => { const o = m[j.match || 'Hors match']; if (o) o.addons += num(j.q); });
   const tous = Object.keys(m).map(k => ligne(m[k]));
   const matchs = tous.filter(x => x.match !== 'Hors match').sort((a, b) => (b.d || 0) - (a.d || 0));
   const hors = tous.filter(x => x.match === 'Hors match');
@@ -149,6 +150,7 @@ function fi_construire_(ss, D) {
   if (jamais.length) reg('Caisse jamais comptée : ' + jamais.map(x => x.nom).join(', '), Math.round(jamais.reduce((s, x) => s + x.ca, 0) * 100) / 100, eur, 'Comparer aux tickets CB ou au relevé bancaire, puis onglet ' + FB.T.APR);
   Object.keys(F.nonSorties).forEach(k => reg('Ventes pas sorties du stock : ' + k.replace(/^Spacer's vs /, ''), F.nonSorties[k], ent, 'Refaire « Envoyer toutes les ventes » ; si la ligne reste, prévenir Clément'));
   if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer »', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel. Compris dans « jamais comptée » tant que la caisse du match n\'est pas contrôlée');
+  F.ajust.filter(a => /^Pièces manquantes/.test(a.motif)).forEach(a => reg('Pièces manquantes en comptant : ' + Math.abs(a.q) + ' pièces (valeur HT)', Math.abs(a.v), eur, 'Détail en bas, partie 5. Vol, cadeau ou vente non notée ? À voir avec Élise'));
   if (sansPrix) reg('Pièces en stock sans prix d\'achat', sansPrix, ent, 'Prix sur la facture du fournisseur');
   if (sansAchat) reg('Valeur de stock sans achat enregistré', sansAchat, eur, 'Factures à retrouver');
   F.factures.filter(f => /^⚠/.test(f.etat)).forEach(f => reg('Facture ' + f.n, f.ht, eur, f.etat.replace(/^⚠ /, '')));
@@ -171,12 +173,12 @@ function fi_construire_(ss, D) {
   if (F.site.ca) aide('Ventes du site internet, à part : ' + fb_eur_(F.site.ca) + ' TTC (' + F.site.q + ' articles). Elles ne passent ni par le stock ni par la caisse.');
 
   titre('1 bis. ENCAISSEMENTS ET TVA PAR MATCH');
-  tete(['Match', 'CB', 'Espèces', 'Autre ou à confirmer', 'Total TTC', 'TVA collectée', 'Total HT']);
-  const fe = [txt, eur, eur, eur, eur, eur, eur], ht = v => Math.round(v / (1 + SB.TVA) * 100) / 100;
-  const le = (nom, A, o) => { const t = S(A, 'total'); mets([nom, S(A, 'cb'), S(A, 'esp'), S(A, 'div') || '', t, Math.round((t - ht(t)) * 100) / 100, ht(t)], Object.assign({ f: fe }, o)); };
+  tete(['Match', 'CB', 'Espèces', 'Facture client', 'À confirmer', 'Total TTC', 'TVA collectée', 'Total HT', 'Payés avec le billet (pièces)']);
+  const fe = [txt, eur, eur, eur, eur, eur, eur, eur, ent], ht = v => Math.round(v / (1 + SB.TVA) * 100) / 100;
+  const le = (nom, A, o) => { const t = S(A, 'total'); mets([nom, S(A, 'cb'), S(A, 'esp'), S(A, 'fact') || '', S(A, 'div') || '', t, Math.round((t - ht(t)) * 100) / 100, ht(t), S(A, 'addons') || ''], Object.assign({ f: fe }, o)); };
   F.matchs.forEach(x => le(x.match.replace(/ – .*/, ''), [x])); F.hors.forEach(x => le('Hors match', [x]));
   le('Total saison, hors site', tout, { bg: '#dcebfa', g: 'bold' });
-  aide('CB à comparer au relevé bancaire. « Autre » = facture client ou paiement à confirmer. TVA à ' + Math.round(SB.TVA * 100) + ' %.');
+  aide('CB à comparer au relevé bancaire. « Payés avec le billet » : encaissés par Tickie, montant dans Tickie, pas ici. TVA à ' + Math.round(SB.TVA * 100) + ' %, arrondie match par match : le total peut différer de 1 ou 2 centimes.');
 
   titre('2. VALEUR DU STOCK (prix d\'achat HT)');
   tete(['Famille', 'Dépôt', 'GP', 'VIP', 'Pièces', 'Valeur HT', 'Sans prix (pièces)', 'Sans achat enregistré (HT)']);

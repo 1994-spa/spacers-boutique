@@ -1,0 +1,23 @@
+// Écharpe offerte des demi-abonnés : une seule remise, stock GP -1 une fois, 0 €. Lancer : node tests/retraits_direct/demi.js
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const { creerContexte } = require('../fichier_boutique/harnais');
+const DIR = path.join(__dirname, '../../apps-script/crm/'), T = creerContexte(), { ctx, crm } = T, run = c => vm.runInContext(c, ctx);
+ctx.Session.getScriptTimeZone = () => 'Europe/Paris'; ctx.SpreadsheetApp.getActiveSpreadsheet = ctx.SpreadsheetApp.getActive;
+['CRM_Boutique_V3', 'Retraits_Billets'].forEach(f => run(fs.readFileSync(DIR + f + '.gs', 'utf8')));
+['reconstruireSaisons', 'analyserProduits', 'mettreAJourDashboard', 'rafraichirSynthese_'].forEach(f => { ctx[f] = () => {}; });
+let ok = 0; const check = (c, m) => { assert(c, m); ok++; console.log('  ✓ ' + m); };
+const P = crm.insertSheet('03_PRODUITS');
+P.appendRow(['produit', 'categorie', 'prix_vente', 'cout', 'stock_B1', 'stock_B2', 'actif', 'ref_boutique', 'modele', 'taille', 'seuil_alerte', 'stock_R']);
+P.appendRow(['Écharpe', 'Accessoires', 15, 5, 35, 6, true, 'ECH-TU', 'Écharpe', 'TU', 3, 96]);
+const V = crm.insertSheet('01_VENTES'); V.appendRow(['date', 'source', 'commande', 'email', 'produit', 'categorie', 'quantite', 'prix_unitaire', 'CA', 'match_associe', 'boutique_id', 'saison', 'mode_paiement']);
+const M = crm.insertSheet('11_MOUVEMENTS_STOCK'); M.appendRow(run('SB.ENTETES_MOUVEMENTS')); crm.insertSheet('99_DIAGNOSTIC').appendRow(['a', 'b', 'c', 'd']);
+const R = run('retraitsFeuille_()'), H = run('RETRAITS_ENTETES');
+R.appendRow(H.map(h => ({ cle: 'DEMI|t1', transaction_id: 't1', evenement: 'Abonnement 2026-2027', prenom: 'Lola', nom: 'H', produit: 'Écharpe offerte – demi-abonnement', quantite: 1, taille_requise: 'N', codes_billets: 'abc123', qte_remise: 0, statut: 'À remettre' }[h] === undefined ? '' : { cle: 'DEMI|t1', transaction_id: 't1', evenement: 'Abonnement 2026-2027', prenom: 'Lola', nom: 'H', produit: 'Écharpe offerte – demi-abonnement', quantite: 1, taille_requise: 'N', codes_billets: 'abc123', qte_remise: 0, statut: 'À remettre' }[h])));
+const rm = id => ({ id, horodatage: '2027-01-12T19:00:00.000Z', cle: 'DEMI|t1', produit: 'Écharpe offerte – demi-abonnement', quantite: 1, ref: '', taille: '', stand: 'B1', benevole: 'Marie', match: "Spacer's vs Chaumont" });
+const env = r => run('enregistrerRemisesRetraits_')({ remises: [r] });
+const a = env(rm('R1')); check(a.enregistrees === 1 && P.get(2, 5) === 34 && P.get(2, 6) === 6, 'première remise : GP 35 → 34');
+const n = M.getLastRow(); env(rm('R1')); check(P.get(2, 5) === 34 && M.getLastRow() === n, 'même envoi reçu deux fois : rien ne bouge');
+const c = env(rm('R2')); check(c.refusees === 1 && P.get(2, 5) === 34 && M.getLastRow() === n, 'second scan sur une autre tablette : refusé, stock intact');
+const i = H.indexOf('statut') + 1; check(R.get(2, i) === 'Remis' && n === 2, 'fiche « Remis », un seul mouvement');
+let ca = 0; for (let k = 2; k <= V.getLastRow(); k++) ca += Number(V.get(k, 9)) || 0; check(ca === 0, 'aucune recette');
+console.log(ok + ' contrôles OK');

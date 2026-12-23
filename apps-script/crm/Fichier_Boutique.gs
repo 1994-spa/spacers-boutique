@@ -75,7 +75,7 @@ const FB = {
              'Vendu GP (dernier match)', 'Vendu VIP (dernier match)', 'Add-ons remis GP (dernier match)',
              'Réassort conseillé', 'Prix de vente TTC',
              'Compté GP (0 si aucun)', 'Compté VIP (0 si aucun)', 'Compté dépôt (0 si aucun)',
-             '➡️ Pièces à AJOUTER en GP (prises au dépôt)', '➡️ Pièces à AJOUTER en VIP (prises au dépôt)', 'Résultat'],
+             '➡️ AJOUTER en GP', '➡️ AJOUTER en VIP', 'Résultat'],
   BTQ_GRIS: 11, BTQ_JAUNE: 5,
   BTQ_LARGEURS: [92, 185, 48, 58, 64, 64, 85, 85, 95, 200, 80, 72, 72, 76, 92, 92, 330],   // tout tient sur un portable, « Valider » compris
   // 26/11 : colonnes grises G–K (vendu, add-ons, réassort, prix) groupées et repliées à la création du groupe :
@@ -83,10 +83,11 @@ const FB = {
   BTQ_VALIDER: 'Q4', BTQ_GROUPE: { col: 7, nb: 5 },
   // Renommages sans changement de colonne : l'en-tête est réécrit sur place, les saisies en cours sont gardées.
   // (COMPTAGE n'y figure pas exprès : sa ligne 4 change, l'onglet est refait.)
-  ANCIENS_ENTETES: { 'Prix d\'achat HT (si différent)': 'Prix d\'achat HT (facture)', 'Prix d\'achat HT (CRM)': 'Prix d\'achat HT (actuel)' },
+  ANCIENS_ENTETES: { 'Prix d\'achat HT (si différent)': 'Prix d\'achat HT (facture)', 'Prix d\'achat HT (CRM)': 'Prix d\'achat HT (actuel)',
+    '➡️ Pièces à AJOUTER en GP (prises au dépôt)': '➡️ AJOUTER en GP', '➡️ Pièces à AJOUTER en VIP (prises au dépôt)': '➡️ AJOUTER en VIP' },
   JRN_COLS: ['Date', 'Match', 'Boutique', 'Type', 'Réf.', 'Article', 'Taille', 'Qté', 'PU TTC', 'CA TTC', 'Paiement', 'Remise', 'Remarque'],
   CONTROLES: '25_CONTROLES_CAISSE',
-  APR_COLS: ['Boutique', 'Articles', 'CA TTC tablette', 'dont CB', 'dont espèces', 'Offerts (articles)',
+  APR_COLS: ['Boutique', 'Articles', 'Ventes TTC', 'dont CB', 'dont espèces', 'Offerts (articles)',
              'CB relevé TPE (ticket de fin)', 'Espèces comptées (SANS les 30 € du fond)', 'Écart CB', 'Écart espèces'],
   ENTETES_CONTROLES: ['horodatage', 'match', 'boutique', 'CA_tablette_TTC', 'CB_tablette', 'CB_TPE', 'ecart_CB',
                       'especes_tablette', 'especes_comptees', 'ecart_especes', 'offerts_articles', 'controle_par', 'commentaire', 'statut'],
@@ -119,7 +120,7 @@ const FB_MEMOS = {
     'AVANT : « Envoyer toutes les ventes » sur les 2 tablettes. Pas de texte rouge en ligne 6. Jamais pendant un match.',
     'COMPTER : étape 1, sans rien déplacer. Prénom en B4, puis les 3 colonnes « Compté ». 0 = plus rien, vide = pas compté.',
     'VALIDER : coche « ✅ Valider » tout à droite (Q4) et attends les ✅ (1 à 2 minutes).',
-    'REMPLIR : coche L4, le réassort se propose dans « Pièces à AJOUTER en GP » et « VIP ». Corrige, puis coche Q4.',
+    'REMPLIR : coche L4, le réassort se propose dans « AJOUTER en GP » et « en VIP » (pris au dépôt), puis coche Q4.',
     'APRÈS : sur chaque tablette, en wifi, « Mettre à jour le catalogue ».',
     'TÉMOIN : inventaire complet = compter à deux. Casse ou cadeau : note-le d\'abord dans JOURNAL.'
   ],
@@ -129,16 +130,13 @@ const FB_MEMOS = {
     'RIEN À SAISIR : mise à jour toute seule toutes les 10 min, après « Envoyer toutes les ventes » sur la tablette.',
     'SI UNE VENTE MANQUE : « Envoyer toutes les ventes » pas fait, ou vente pas saisie en caisse → prévenir Clément.',
     'À SAVOIR : ventes en ligne absentes d\'ici · ligne rose ⚠ = article absent du catalogue → prévenir Clément.',
-    'HORS TABLETTE : ventes notées à la main (journal papier VIP) ; dans le CA, pas dans le contrôle de caisse.'
+    'HORS TABLETTE : ventes notées à la main (journal papier VIP) ; dans le CA et dans l\'argent à retrouver en CAISSE.'
   ],
   'TOP VENTES': [
-    'BUT : voir ce qui se vend le mieux (à gauche, top 5 surligné) et le bilan de chaque match (à droite).',
-    'RIEN À SAISIR : l\'onglet se met à jour tout seul toutes les 10 min.',
-    'SERT À : préparer le réassort (COMPTAGE) et les prochaines commandes (À COMMANDER).',
-    'À SAVOIR : « Vendu » = ventes de caisse (GP + VIP + hors match).',
-    'ADD-ONS REMIS : articles payés avec le billet (add-on) et remis au stand, comptés à part.',
-    'BILAN PAR MATCH : CA VIP = tablette VIP + ventes VIP notées à la main · CA autre = hors stand (facture, dépôt).',
-    'HORS MATCH : ventes sans match (ex. écharpes Groupama). Total des « CA total » = CA saison du journal.'
+    'LIRE : à gauche, ce qui se vend le mieux. À droite, le total de chaque match. Rien à écrire.',
+    'VENDU : ventes de caisse, GP, VIP et hors match.',
+    'ADD-ONS REMIS : articles payés avec le billet, comptés à part.',
+    'HORS MATCH : ventes sans match (exemple : écharpes Groupama).'
   ],
   'CAISSE': [
     'LIRE : le nom du match en B4, puis la ligne 7. Elle dit s\'il y a quelque chose à faire.',
@@ -733,7 +731,7 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     journal.push({
       d: d, match: String(m.match || '').trim(), boutique: m.point === 'B2' ? 'VIP' : 'GP', type: 'Retrait add-on',
       ref: String(m.ref_boutique || ''), article: x ? fb_nom_(x.modele || x.produit) : String(m.produit || ''), taille: x ? fb_taille_(x.taille) : '',
-      q: -num(m.quantite), pu: '', ca: '', paiement: demi ? 'offert' : 'payé en ligne', remise: '', demi: demi, remarque: demi ? 'écharpe offerte, demi-abonné' : String(m.commentaire || '')
+      q: -num(m.quantite), pu: '', ca: '', paiement: demi ? 'offert' : 'payé en ligne', remise: '', demi: demi, remarque: demi ? 'écharpe offerte, demi-abonné' : String(m.commentaire || '').replace(/ \(taille \?\)/, '')
     });
   });
   journal.sort((a, b) => b.d - a.d);
@@ -825,13 +823,16 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     m.bilan.articles += j.q;
     const k = j.boutique === 'VIP' || j.boutique === 'GP' ? j.boutique : 'autre';
     m.bilan[k] += num(j.ca);
-    if (j.type !== 'Vente' && j.type !== 'Offert') return;       // contrôle de caisse : ventes des tablettes seulement
+    // 23/12 (soir) : une vente notée à la main au stand passe aussi par ce terminal ou ce tiroir → elle entre dans le montant à retrouver
+    const main = /^Vente (GP|VIP) hors tablette$/.test(j.type);
+    if (j.type !== 'Vente' && j.type !== 'Offert' && !main) return;
     const b = j.boutique === 'VIP' ? m.VIP : (j.boutique === 'GP' ? m.GP : null);
     if (!b) return;
     b.articles += j.q;
     if (j.type === 'Offert') { b.offerts += j.q; return; }
     b.ca += num(j.ca);
-    if (/esp/i.test(j.paiement)) b.esp += num(j.ca); else b.cb += num(j.ca);
+    if (main) b.main += num(j.ca);
+    if (/confirmer/i.test(j.paiement)) b.doute += num(j.ca); else if (/esp/i.test(j.paiement)) b.esp += num(j.ca); else b.cb += num(j.ca);
   });
   const matchs = Object.keys(parMatch).map(k => parMatch[k]).sort((a, b) => b.d - a.d);
 
@@ -862,7 +863,7 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
   mvts.forEach(x => { if (/^(VENTE_COMPTOIR|OFFERT_CAISSE)$/.test(String(x.type || '').trim()) && !/^🔒/.test(String(x.commentaire || ''))) { const k = String(x.match || '').trim() + '|' + String(x.ref_boutique || '').trim(); sort[k] = (sort[k] || 0) - num(x.quantite); } });
   Object.keys(vend).forEach(k => { const d = vend[k] - (sort[k] || 0); if (d > 0) { const mt = k.split('|')[0]; nonSorties[mt] = (nonSorties[mt] || 0) + d; } });
 
-  return { nonSorties: nonSorties, produits: produits, saison: saison, dernierMatch: dernierMatch, sortiesMatch: sortiesMatch,
+  return { dejaVendu: dejaVendu, nonSorties: nonSorties, produits: produits, saison: saison, dernierMatch: dernierMatch, sortiesMatch: sortiesMatch,
            reassort: reassort, journal: journal, top: topListe, matchs: matchs, nonSync: nonSync, nonSyncJours: nonSyncJours, aRemettre: aRemettre };
 }
 
@@ -1101,6 +1102,13 @@ function fb_construireBoutique_(ss, D, ordre) {
     else if (x.B1 + x.B2 + x.R <= 0) conseil = '❌ rupture totale';
     if (r && (r.gp || r.vip)) conseil = '🔁 ' + [r.gp ? '+' + r.gp + ' GP' : '', r.vip ? '+' + r.vip + ' VIP' : ''].filter(Boolean).join(' · ') + (r.manque ? ' (manque ' + r.manque + ')' : '');
     else if (r && r.manque) conseil = '❌ manque ' + r.manque + ' : dépôt vide';
+    // rien au dépôt, mais l'autre boutique en a et l'article s'est déjà vendu ici : échange possible
+    const dv = D.dejaVendu || {};
+    if ((!conseil || /dépôt vide/.test(conseil)) && x.R <= 0) {
+      const avant = conseil ? conseil + ' · ' : '';
+      if (x.B1 <= 0 && x.B2 > 0 && dv[x.ref + '|GP']) conseil = avant + '↔ GP vide, ' + x.B2 + ' en VIP : page Gestion';
+      else if (x.B2 <= 0 && x.B1 > 1 && dv[x.ref + '|VIP']) conseil = avant + '↔ VIP vide, ' + x.B1 + ' en GP : page Gestion';
+    }
     return [x.ref, fb_nom_(x.modele || x.produit), fb_taille_(x.taille), x.R, x.B1, x.B2, o.B1 || '', o.B2 || '', o.addon || '', conseil, x.prix_vente || ''];
   });
   const sh = fb_tableauSaisie_(ss, FB.T.BTQ, 'COMPTAGE — compter le stock et remplir les boutiques',
@@ -1234,6 +1242,11 @@ function fb_construireApres_(ss, D) {
   }
   if (!match && dernier) { match = dernier; sh.getRange('B4').setValue(match); }
   if (dernier && match === dernier) props.setProperty('FB_CAISSE_DERNIER', dernier);   // saisie en cours : on y repassera
+  // le message d'un autre match ne reste pas affiché
+  if (match && props.getProperty('FB_CAISSE_AFFICHE') !== match) {
+    if (props.getProperty('FB_CAISSE_AFFICHE') && String(sh.getRange('A6').getValue()).indexOf('⏳') !== 0) sh.getRange('A6').setValue('Prêt.');
+    props.setProperty('FB_CAISSE_AFFICHE', match);
+  }
   const m = D.matchs.find(x => x.match === match);
   const lignes = ['GP', 'VIP'].map((b, i) => {
     const c = m ? m[b] : fb_caisseVide_();
@@ -1253,7 +1266,8 @@ function fb_construireApres_(ss, D) {
   sh.getRange('B4').setNote(m ? match : '');
   sh.getRange('A11').setValue('Écart positif = plus en caisse que prévu ; négatif = manque. Le relevé TPE doit couvrir uniquement le terminal de cette boutique.')
     .setFontSize(9).setFontColor('#888888');
-  sh.getRange('A12').setValue(fb_texteNonSync_(D).replace(/^ · /, '')).setFontSize(9).setFontColor(FB.ROUGE).setFontWeight('bold');
+  const aLaMain = m ? ['GP', 'VIP'].filter(b => m[b].main).map(b => b + ' : ' + fb_eur_(m[b].main) + ' notés à la main' + (m[b].doute ? ', dont ' + fb_eur_(m[b].doute) + ' au paiement à confirmer (demande à Élise avant de compter)' : '')).join(' · ') : '';
+  sh.getRange('A12').setValue([fb_texteNonSync_(D).replace(/^ · /, ''), aLaMain].filter(String).join(' · ')).setFontSize(9).setFontColor(FB.ROUGE).setFontWeight('bold');
   // 23/12 : comptage déjà fait à la clôture, sur la tablette (26b_CLOTURES_TABLETTE)
   const cl = fb_clotures_(D.matchs).filter(c => c.match === match);
   sh.getRange(13, 1).setValue(cl.length ? 'COMPTAGE FAIT À LA CLÔTURE, SUR LES TABLETTES' : 'Aucune clôture de tablette reçue pour ce match : remplis les cases jaunes au-dessus.').setFontWeight('bold').setFontColor(cl.length ? FB.NUIT : FB.ROUGE);
@@ -1346,7 +1360,7 @@ function fb_construireNotice_(ss) {
     ['Ligne rose 🧾  →  pièces déjà en stock, il manque la facture. Remplis les cases jaunes de la ligne, puis coche.', 'E'],
     ['🟢 JE TIENS LA BOUTIQUE', 'G'],
     ['Je veux compter  →  onglet COMPTAGE. Écris 0 s\'il n\'y a rien. Case vide = pas compté.', 'E'],
-    ['Je veux remplir la boutique depuis le dépôt  →  onglet COMPTAGE, colonnes « Pièces à AJOUTER ».', 'E'],
+    ['Je veux remplir la boutique depuis le dépôt  →  onglet COMPTAGE, colonnes « AJOUTER ».', 'E'],
     ['Je veux noter un cadeau, un lot ou une casse  →  onglet JOURNAL, cases jaunes du haut.', 'E'],
     ['Je veux voir ce qui se vend le mieux  →  onglet TOP VENTES. Tu n\'écris rien.', 'E'],
     ['Vente hors match, passage entre GP et VIP, retour au dépôt  →  page Gestion (code demandé, vois Clément) : spacers-boutique.spacersytb.workers.dev/gestion.html', 'E'],
@@ -1591,7 +1605,7 @@ function fb_mailCaisse_(match, auteur, lignes, commentaire) {
   return h;
 }
 
-function fb_caisseVide_() { return { articles: 0, ca: 0, cb: 0, esp: 0, offerts: 0 }; }
+function fb_caisseVide_() { return { articles: 0, ca: 0, cb: 0, esp: 0, offerts: 0, main: 0, doute: 0 }; }
 function fb_signe_(n) { return (n > 0 ? '+' : '') + n; }
 function fb_r2_(v) { return Math.round((Number(v) || 0) * 100) / 100; }
 function fb_eur_(v) { return (Number(v) || 0).toFixed(2).replace('.', ',') + ' €'; }
