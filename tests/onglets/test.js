@@ -79,7 +79,14 @@ const lr = +(/est ligne (\d+)/.exec(C.get(22, N)) || [])[1];
 check(/partielle : le reste \(4 sur 10\)/.test(C.get(22, N)) && C.get(lr, 12) === 4 && lr !== 23, 'le reste (4 L) revient, sans écraser une ligne commencée');
 C.getRange(22, 18).setValue(99); C.getRange(22, 4).setValue('Écharpe'); run('dy_tourner_(false)');
 check(C.get(22, 18) === 30 && C.get(22, 4) === 'Maillot Domicile Bleu Nuit', 'ligne reçue : prix et produit figés aussi');
-[lr, 23].forEach(l => { for (let c = 1; c <= N + 1; c++) C.getRange(l, c).setValue(c === 21 ? false : ''); });
+// reste copié-collé en entier (mémoire masquée comprise) : une seule entrée au dépôt
+[[18, 30], [19, 'FA22'], [20, 'Dylan']].forEach(([c, v]) => C.getRange(lr, c).setValue(v));
+for (let c = 1; c <= N + 1; c++) C.getRange(25, c).setValue(C.get(lr, c));
+C.getRange(lr, 21).setValue(true); C.getRange(25, 21).setValue(true); const avReste = +s('MAI-BNU-L').split('/')[0]; run('dy_tourner_(false)');
+check(+s('MAI-BNU-L').split('/')[0] === avReste + 4, 'reste reçu et sa copie cochés ensemble : 4 pièces entrées, pas 8');
+check(/^✅/.test(C.get(lr, N) + '') !== /^✅/.test(C.get(25, N) + '') && /copie d'un reste déjà reçu/.test(C.get(lr, N) + C.get(25, N)), 'la copie est refusée, avec la consigne');
+check(run("(m => !!m.s && m.p === 'Mug')(dy_memoire_('{\"p\":\"Écharpe\",\"s\":\"R1\"}'))") === false, 'reste dont on change le produit : plus de droit à une 2e livraison');
+[25, lr, 23].forEach(l => { for (let c = 1; c <= N + 1; c++) C.getRange(l, c).setValue(c === 21 ? false : ''); });
 // erreur de frappe : 60 corrigé en 6
 cde(23, ligne('B8', new Date(), 'FULL ACE', 'Écharpe', '', '', '', '', '', false)); C.getRange(23, 16).setValue(60); run('dy_tourner_(false)');
 C.getRange(23, 16).setValue(6); run('dy_tourner_(false)'); const avC = C.get(23, N);

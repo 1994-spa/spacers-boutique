@@ -502,7 +502,7 @@ function fb_proposerReassort_(sh) {
     if (s.vip > 0) { sh.getRange(FB.HDR + 1 + i, g + 5).setValue(s.vip); pieces += s.vip; }  // « Pièces à AJOUTER en VIP »
     if (s.gp > 0 || s.vip > 0) lignes++;
   });
-  return lignes ? '📝 Réassort proposé sur ' + lignes + ' article(s) (' + pieces + ' pièce(s)) dans « ➡️ Pièces à AJOUTER ». Vérifier, corriger si besoin, puis cocher « ✅ Valider ».'
+  return lignes ? '📝 Réassort proposé sur ' + lignes + ' article(s) (' + pieces + ' pièce(s)) dans « ➡️ AJOUTER ». Vérifier, corriger si besoin, puis cocher « ✅ Valider ».'
                 : 'Rien à réassortir : les boutiques sont au niveau du dernier match (ou le dépôt est vide).';
 }
 
@@ -557,18 +557,19 @@ function fb_validerCaisse_(sh) {
     set('offerts_articles', r[5]); set('controle_par', auteur); set('commentaire', commentaire); set('statut', statut(r));
     shC.appendRow(row);
   });
+  const saisies = lignes.filter(r => r[6] !== '' || r[7] !== '');   // message et mail : seulement les boutiques vraiment contrôlées
   const heure = sb_fmt_(new Date(), 'dd/MM HH:mm');
   try {
     const dest = [Session.getEffectiveUser().getEmail()];
     const copie = PropertiesService.getScriptProperties().getProperty(FB.PROP_ALERTE);
     if (copie && /@/.test(copie)) dest.push(copie);
     MailApp.sendEmail({ to: dest.join(','), subject: '🏁 Boutique — caisse ' + match + ' (' + auteur + ')',
-      htmlBody: fb_mailCaisse_(match, auteur, lignes, commentaire) });
+      htmlBody: fb_mailCaisse_(match, auteur, saisies, commentaire) });
   } catch (e) { console.warn('Mail caisse : ' + e.message); }
   sh.getRange(9, 7, 2, 2).clearContent();
   sh.getRange('B5').clearContent(); sh.getRange('E4').clearContent();   // le suivant signe avec son propre prénom
   sh.getRange('A3').setValue('Dernier contrôle validé : ' + match + ' — ' + heure + ' par ' + auteur).setFontColor(FB.VERT);
-  return '✅ ' + heure + ' — contrôle de caisse enregistré (' + lignes.map(r => r[0] + ' ' + fb_eur_(r[2])).join(', ') + ') · rapport envoyé par mail.';
+  return '✅ ' + heure + ' — contrôle de caisse enregistré (' + saisies.map(r => r[0] + ' ' + fb_eur_(r[2])).join(', ') + ') · rapport envoyé par mail.';
 }
 
 /* ============================== LECTURE DU CRM ============================== */

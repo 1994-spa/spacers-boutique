@@ -437,7 +437,7 @@ function dy_statuts_(sh) {
       if (corrige) { r[0] = String(r[0]).replace(/\s*\(?corrig[ée]+\)?\s*/i, ' ').trim(); sh.getRange(L0 + i, 1).setValue(r[0]); }
       const base = corrige || (mem.p && mem.p !== lib) ? null : (mem.c || mem.r);
       if (base) cde = cde.map((q, k) => Math.max(q, Number(base[k]) || 0));
-      const m = lib && somme(cde) ? JSON.stringify(Object.assign({ c: cde, p: lib }, mem.i ? { i: mem.i } : {}, mem.s ? { s: 1 } : {})) : '';
+      const m = lib && somme(cde) ? JSON.stringify(Object.assign({ c: cde, p: lib }, mem.i ? { i: mem.i } : {}, mem.s && mem.p === lib ? { s: mem.s } : {})) : '';
       if (m !== String(r[nbC] || '')) sh.getRange(L0 + i, nbC + 1).setValue(m);
     } else if (/^✅/.test(st)) {   // ligne enregistrée : produit, quantités, prix et facture ne bougent plus
       const ici = dy_etatLigne_(r);
@@ -481,8 +481,11 @@ function dy_traiterCommandes_(sh, C) {
       if (!mem.i) { mem.i = 'L' + Date.now() + '-' + ligne; r[nbC] = JSON.stringify(mem); sh.getRange(ligne, nbC + 1).setValue(r[nbC]); }
     }
     try {
+      // 23/12 : un reste de livraison porte un repère unique ; sa copie (ligne copiée-collée) ne peut pas entrer une 2e fois
+      const sN = dy_memoire_(r[nbC]).s;
+      if (sN && !regul && sh.getRange(L0, nbC + 1, DY.CDE_LIGNES, 1).getValues().some(x => dy_memoire_(x[0]).t === sN)) throw new Error('cette ligne est la copie d\'un reste déjà reçu : efface-la');
       msg = '✅ ' + (regul ? dy_regulariser_(r, C) : dy_recevoir_(r, C));
-      sh.getRange(ligne, nbC + 1).setValue(JSON.stringify(dy_etatLigne_(r)));
+      sh.getRange(ligne, nbC + 1).setValue(JSON.stringify(Object.assign(dy_etatLigne_(r), sN ? { t: sN } : {})));
       msg += dy_reste_(sh, r, ligne, regul);
     } catch (e) {
       // facture de pièces déjà en stock : reprise sans risque (les tailles déjà notées sont sautées)
@@ -535,7 +538,7 @@ function dy_recevoir_(r, C) {
   const x = dy_lireLigne_(r, C);
   dy_avecAuteur_(x.qui, () => dy_sur_(() => enregistrerReception({
     lignes: x.lignes.map(l => ({ ref: l.ref, R: l.q })), prix_achat: x.prix, reference: x.fact, fournisseur: String(r[2]).trim(),
-    deuxieme: !!dy_memoire_(r[dy_colsCommande_().length]).s || /2\s*e(me)?\s+livraison/i.test(String(r[0]))
+    deuxieme: (m => !!m.s && m.p === String(r[3] || '').trim())(dy_memoire_(r[dy_colsCommande_().length])) || /2\s*e(me)?\s+livraison/i.test(String(r[0]))
   })));
   return 'Reçu le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') + ' par ' + x.qui + ' : '
     + x.total + ' pièce(s) entrée(s) au dépôt (facture ' + x.fact + ')';
@@ -566,7 +569,7 @@ function dy_reste_(sh, r, ligne, regul) {
     if (libre < 0) return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : plus de ligne libre, note le reste';
     sh.getRange(L0 + libre, 1, 1, k0 + nT).setValues([[r[0], r[1], r[2], r[3]].concat(reste.map(q => q || ''))]);
     if (regul) sh.getRange(L0 + libre, nbC).setValue(DY.REGUL);
-    else sh.getRange(L0 + libre, nbC + 1).setValue(JSON.stringify({ c: reste, p: String(r[3] || '').trim(), s: 1 }));
+    else sh.getRange(L0 + libre, nbC + 1).setValue(JSON.stringify({ c: reste, p: String(r[3] || '').trim(), s: 'R' + Date.now() + '-' + (L0 + libre) }));
     return (regul ? ' · facture partielle' : ' · livraison partielle') + ' : le reste (' + n + ' sur ' + total + ') est ligne ' + (L0 + libre) + (regul ? '' : ', efface-la s\'il ne viendra pas');
   } catch (e) { return ' · ⚠ il manque ' + n + ' pièce(s) sur ' + total + ' : note le reste sur une nouvelle ligne'; }
 }

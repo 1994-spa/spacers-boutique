@@ -155,7 +155,7 @@ ctx.__actif = null;
 console.log('3. Inventaire et préparation (COMPTAGE, mode complet)');
 check(B.get(8, 12) === 'Compté GP (0 si aucun)' && B.get(8, 13) === 'Compté VIP (0 si aucun)' && B.get(8, 14) === 'Compté dépôt (0 si aucun)' &&
       B.get(8, 15) === '➡️ AJOUTER en GP' && B.get(8, 16) === '➡️ AJOUTER en VIP' && B.get(8, 17) === 'Résultat',
-      'colonnes jaunes : « Compté … (0 si aucun) » GP / VIP / dépôt, puis « Pièces à AJOUTER en GP / VIP (prises au dépôt) », puis Résultat');
+      'colonnes jaunes : « Compté … (0 si aucun) » GP / VIP / dépôt, puis « ➡️ AJOUTER en GP / VIP », puis Résultat');
 check(/^COMPTAGE/.test(B.get(1, 1)) && !/En boutique/.test(B.get(2, 4)) && /inventaire complet/.test(B.get(2, 4)) && /étape 1, sans rien déplacer/.test(B.get(2, 4)),
       'titre et mémo du mode complet (inventaire complet, ordre comptage puis déplacement)');
 { const gc = (B.groupes || []).filter(g => g.sens === 'colonne');
