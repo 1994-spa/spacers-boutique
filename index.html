@@ -875,7 +875,6 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
           <button class="btn btn-p btn-big w100" id="cloVoir" style="margin-top:10px" onclick="voirEcarts()">✓ J'ai compté</button>
           <div class="hint">Pas de ticket CB ? Laisse la case CB vide, le responsable la remplira.</div>
         </div>
-        <div id="cloErr" class="state-line" style="display:none"></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div class="card-t" style="margin:0"><span class="stepn">2</span> Un mot pour le prochain bénévole (facultatif)</div>
@@ -887,6 +886,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         </div>
         <button class="btn btn-s btn-big w100" id="cloFin" onclick="verifierCloture()">Confirmer la clôture →</button>
         <button class="btn btn-q w100" onclick="document.getElementById('ov-cloture').classList.remove('on')">Annuler</button>
+        <div id="cloErr" class="state-line" style="display:none"></div>
       </div>
     </div>
   </div>
@@ -991,7 +991,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 
 <div class="ov" id="ov-help">
   <div class="sheet wide">
-    <div class="stitle">💡 Aide</div>
+    <div class="stitle">💡 Aide <span style="font-size:17px;font-weight:600">· fais défiler ↕ pour tout voir</span></div>
     <div class="sos2">Un problème ? Appelle depuis ton téléphone :<b id="helpContact"></b></div>
     <div class="state-line" id="helpNote" style="display:none"></div>
     <div class="sheet-cols">
@@ -2155,8 +2155,12 @@ async function verifierCloture(){
   const cr=TRF.liste.filter(t=>t.statut==='a_livrer').reduce((s,t)=>s+t.qte,0);if(cr)pb.push('🏃 '+cr+' article'+(cr>1?'s':'')+' payé'+(cr>1?'s':'')+' pas encore remis au client.');
   if([...document.querySelectorAll('.cloCk')].some(x=>!x.checked))pb.push('☐ Étape 3 : une case n\'est pas cochée.');
   if(lireMontant('cloEspC')===''){
-    if(!await demander('Le tiroir n\'est pas compté','Compte l\'argent, fond de caisse compris.<br>Impossible ? Appelle le responsable.','Responsable : clôturer sans compter','Revenir et compter'))return;
-    pb.splice(pb.findIndex(x=>/n'est pas compté/.test(x)),1);sess.sans_comptage=true;const x=(await dAll('sessions')).find(z=>z.id===sess.id);if(x){x.sans_comptage=true;await dPut('sessions',x);}
+    let resp='';
+    while(resp.length<2){   // clôturer sans compter engage le responsable : son prénom part au CRM
+      if(!await demander('Le tiroir n\'est pas compté','Compte l\'argent, fond de caisse compris.<br>Impossible ? Appelle le responsable : il écrit son prénom ici.<br><input id="demNom" class="inp" style="margin-top:12px;font-size:18px;min-height:52px" placeholder="Prénom du responsable" autocomplete="off" maxlength="30">','Responsable : clôturer sans compter','Revenir et compter'))return;
+      resp=$('demNom').value.trim();if(resp.length<2)toast('Le responsable écrit son prénom');
+    }
+    pb.splice(pb.findIndex(x=>/n'est pas compté/.test(x)),1);sess.sans_comptage=resp;const x=(await dAll('sessions')).find(z=>z.id===sess.id);if(x){x.sans_comptage=resp;await dPut('sessions',x);}
   }
   if(pb.length&&!await demander('Vérifie avant de clôturer',pb.join('<br>'),'Clôturer quand même','Revenir et corriger'))return;
   cloSess();
@@ -2167,7 +2171,7 @@ async function cloSess(){
   const all=await dAll('sessions');const s=all.find(x=>x.id===sess.id);
   if(s){
     s.statut='clos';s.note_transmission=$('cloNote').value.trim();s.erreurs=libErreurs((await dAll('ventes')).filter(x=>x.session_id===s.id)).concat(errRelais(s));
-    if(s.sans_comptage&&lireMontant('cloEspC')==='')s.erreurs.push('Clôturé sans compter le tiroir');
+    if(s.sans_comptage&&lireMontant('cloEspC')==='')s.erreurs.push('Clôturé sans compter le tiroir, par '+s.sans_comptage);
     (s.controles_avant||[]).forEach(c=>{const l=(c.tpe||[]).filter(t=>t.ecart).map(t=>'CB '+(t.ecart>0?'+':'')+fmt(t.ecart));if(c.ecart_esp)l.push('tiroir '+(c.ecart_esp>0?'+':'')+fmt(c.ecart_esp));s.erreurs.push('Caisse rouverte. Première clôture : '+(l.join(', ')||'juste'));});
     (s.comptages_ecartes||[]).forEach(c=>s.erreurs.push('Comptage précédent : '+fmt(c.esp)+' pour '+fmt(c.att+FOND_CAISSE)+' attendus'));
     if(_cloP&&lireMontant('cloEspC')!==_cloP.esp)s.erreurs.push('Tiroir recompté : '+fmt(_cloP.esp)+' puis '+(lireMontant('cloEspC')===''?'rien':fmt(lireMontant('cloEspC'))));
