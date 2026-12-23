@@ -1356,7 +1356,7 @@ async function fixSaison(){
 async function hCta(){
   const ouvertes=(await dAll('sessions')).filter(s=>s.statut==='ouvert').sort((a,b)=>b.date.localeCompare(a.date));
   const today=jourLocal();
-  const s=ouvertes.find(x=>x.date===today||(PIL.match&&x.date===PIL.match.dateMatch));
+  const s=ouvertes.find(x=>x.date===today||(PIL.match&&x.date===PIL.match.dateMatch))||(PIL.match?null:ouvertes[0]);   // le bouton ouvre le match affiché, même de la veille
   if(s)ouvrirSess(s.id);else openNM();
 }
 async function rHome(){
@@ -1478,7 +1478,9 @@ function openNM(){
   $('ov-nm').classList.add('on');setTimeout(()=>$('mAdv').focus(),300);
 }
 function closeNM(){$('ov-nm').classList.remove('on');}
-async function createSess(){
+let _creeS=false;
+async function createSess(){if(_creeS)return;_creeS=true;try{await creerSession();}finally{_creeS=false;}}   // double toucher : un seul match
+async function creerSession(){
   const adv=$('mAdv').value.trim();if(!adv){toast('Entre le nom de l\'adversaire');return;}
   if(!$('mBen').value.trim()){toast('Entre le prénom du ou des bénévoles de la caisse');$('mBen').focus();return;}   // 23/11/2026 : obligatoire
   const fd=lireMontant('mFond');
@@ -1540,7 +1542,7 @@ async function ouvrirSess(id){
 async function rouvrirMatch(){
   const s=(await dAll('sessions')).find(x=>x.id===sess.id);if(!s||s.statut!=='clos')return;
   if(!await demander('Rouvrir ce match ?','Réservé au responsable. La caisse devra être comptée et clôturée de nouveau.','Oui, rouvrir la caisse','Non'))return;
-  s.statut='ouvert';s.reouvertures=(s.reouvertures||[]).concat([new Date().toISOString()]);delete s.controle;delete s.comptage;_cloS='';_cloP=null;await dPut('sessions',s);await ouvrirSess(s.id);
+  s.statut='ouvert';s.reouvertures=(s.reouvertures||[]).concat([new Date().toISOString()]);if(s.controle)s.controles_avant=(s.controles_avant||[]).concat([s.controle]);delete s.erreurs_vues;delete s.controle;delete s.comptage;_cloS='';_cloP=null;await dPut('sessions',s);await ouvrirSess(s.id);
 }
 // Panier gardé si la page se recharge ou si la tablette s'éteint
 const BROU='brouillon_caisse';
@@ -1927,11 +1929,13 @@ function rPayScan(){
 function cbAccepte(){if(!pendV||$('cbYes').disabled)return;enregistrerVente();}
 function cbRefuse(){pendV=null;garderBrouillon();ss('s-cai');toast('Paiement non enregistré — le panier est conservé');}
 // Écharpe offerte des demi-abonnés : une seule, par le scan ; jamais par « Offert »
+const estDemi=b=>!!b&&/demi-abonnement|cours de saison/i.test((b.formule||'')+' '+(b.tarif||''));
 async function droitDemi(){
   if(!billet||!pendV||!pendV.items.some(i=>/charpe/i.test(i.nom)))return null;
   const r=await chercherRetrait(billet.barcode);return r?(r.items||[]).find(it=>/^DEMI\|/.test(it.cle||''))||null:null;
 }
 async function offrir(motif){if(!pendV)return;
+  if(!retraitsIci()&&estDemi(billet)&&pendV.items.some(i=>/charpe/i.test(i.nom))){$('ov-offert').classList.remove('on');pendV=null;await demander('Écharpe du demi-abonnement','Elle se retire en boutique GP, sur scan de sa carte. Une seule par personne.','','Compris');return;}
   const dr=await droitDemi();
   if(dr){$('ov-offert').classList.remove('on');pendV=null;
     if(dr.q-dr.qr>0){if(await demander('Écharpe du demi-abonnement','Elle se remet par « Retrait web payé », pas par « Offert ». Elle sort du stock une seule fois.','Le faire maintenant','Fermer',true)){const c=billet;viderPan();ouvrirRetrait(await chercherRetrait(c.barcode),false);}}
@@ -2147,6 +2151,7 @@ async function cloSess(){
   const all=await dAll('sessions');const s=all.find(x=>x.id===sess.id);
   if(s){
     s.statut='clos';s.note_transmission=$('cloNote').value.trim();s.erreurs=libErreurs((await dAll('ventes')).filter(x=>x.session_id===s.id)).concat(errRelais(s));
+    (s.controles_avant||[]).forEach(c=>{const l=(c.tpe||[]).filter(t=>t.ecart).map(t=>'CB '+(t.ecart>0?'+':'')+fmt(t.ecart));if(c.ecart_esp)l.push('tiroir '+(c.ecart_esp>0?'+':'')+fmt(c.ecart_esp));s.erreurs.push('Caisse rouverte. Première clôture : '+(l.join(', ')||'juste'));});
     (s.comptages_ecartes||[]).forEach(c=>s.erreurs.push('Comptage précédent : '+fmt(c.esp)+' pour '+fmt(c.att+FOND_CAISSE)+' attendus'));
     if(_cloP&&lireMontant('cloEspC')!==_cloP.esp)s.erreurs.push('Tiroir recompté : '+fmt(_cloP.esp)+' puis '+(lireMontant('cloEspC')===''?'rien':fmt(lireMontant('cloEspC'))));
     try{if(_cloT)s.controle=controleCloture(_cloT,s.benevole);}catch(e){console.error('Contrôle de clôture',e);}
@@ -2160,7 +2165,8 @@ async function cloSess(){
   pilEnvoyer(true);
   goHome();
 }
-async function goHome(){oublierBrouillon();const u=$('undo');clearInterval(undoIv);u._t=0;sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
+async function goHome(){if(sess&&sess.statut==='ouvert')oublierBrouillon();   // consulter un match terminé n'efface pas le panier du match en cours
+  const u=$('undo');clearInterval(undoIv);u._t=0;sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
 
 // ── AIDE & STOCK ──────────────────────────────
 // Stock réel du stand : catalogue moins les ventes pas encore envoyées au club
@@ -2226,6 +2232,7 @@ async function lancerSync(){
   }
   const nt=await envoyerTransfertsCRM(url);
   await envoyerRemisesBen(true);
+  if(ok)try{await syncCat(true);}catch(e){}   // le stock affiché repart de celui du club
   await rSync();await rHome();toast(ok+'/'+sessions.length+' session'+(ok>1?'s':'')+' envoyée'+(ok>1?'s':'')+(nt?' · '+nt+' transfert'+(nt>1?'s':''):''));
 }
 // Garde-fou : une tablette boutique ne doit jamais charger le catalogue buvette
@@ -2407,7 +2414,7 @@ function afficherBillet(t,barcode){
   // Carte abonné : liste du CRM, ou à défaut tarif Tickie d'abonnement renvoyé par le relais
   const abo=valide&&(t.abo||/abonnement/i.test(String(t.tarif||'')));
   billetLu={ticket_id:t.ticket_id||t._id||'',barcode:t.barcode||barcode,tarif:t.tarif||'',prenom,valide,abo:!!abo,formule:t.formule||(abo?t.tarif:'')||''};
-  if(abo){const hhA=tauxHappyHour(),txA=Math.max(Number(ABO.remise)||0.10,hhA);montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">'+(hhA>(Number(ABO.remise)||0.10)?'🎉 Happy hour : remise −':'Remise −')+Math.round(txA*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':'')+(!retraitsIci()&&/demi|spationaute|cours de saison/i.test(billetLu.formule+' '+billetLu.tarif)?'<div class="scan-meta"><b>🎁 Écharpe offerte : à retirer en boutique GP</b></div>':''),true);return;}
+  if(abo){const hhA=tauxHappyHour(),txA=Math.max(Number(ABO.remise)||0.10,hhA);montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">'+(hhA>(Number(ABO.remise)||0.10)?'🎉 Happy hour : remise −':'Remise −')+Math.round(txA*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':'')+(!retraitsIci()&&estDemi(billetLu)?'<div class="scan-meta"><b>🎁 Écharpe offerte : à retirer en boutique GP</b></div>':''),true);return;}
   const hh=tauxHappyHour(),txB=Math.max(Number(REG.remise_billet)||0,hh);
   const remB=valide&&txB>0?'<div class="scan-meta">'+(hh>(Number(REG.remise_billet)||0)?'🎉 Happy hour : remise −':'🎫 Remise −')+Math.round(txB*100)+' % sur le panier (hors pack et tarif partenaire)</div>':'';
   montrerResultat(valide?'':'ko','<div class="scan-state">'+(valide?'✅ Billet valide':'❌ Billet non valide')+'</div><div class="scan-tarif">'+esc(billetLu.tarif||'Tarif inconnu')+'</div>'+remB+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(t.tribune?'<div class="scan-meta">📍 '+esc(t.tribune)+'</div>':''),valide);
