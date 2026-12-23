@@ -86,7 +86,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 
 /* ── Toast ── */
-#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--navy);color:#fff;font-size:16px;font-weight:700;padding:13px 26px;border-radius:40px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;box-shadow:var(--shadow-lg)}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;font-size:16px;font-weight:700;padding:13px 26px;border-radius:40px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;box-shadow:var(--shadow-lg)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ── Indication portrait ── */
@@ -458,7 +458,10 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 .rrow .ri small{display:block;font-size:16px;color:var(--muted);font-weight:600}
 
 /* ── Portrait : tout passe en une colonne ── */
-.pinam{font-size:18px}.step span,.regle div span,.list-row{font-size:17px}
+.pinam,.lbl,.hint,.coche,.ctl-row,#cloErr{font-size:18px}.step span,.regle div span,.list-row,.state-line,.pt-stock{font-size:17px}
+.ptiles.tl .pt-stock.gp{font-size:16px;letter-spacing:-.02em}
+.row.bas{position:sticky;bottom:-22px;background:var(--surface);padding:10px 0 22px;margin-bottom:-22px}
+.ptiles.tl.uni .pt-price{display:none}.ptiles.tl.uni .ptile{min-height:84px}
 @media (orientation:portrait){
   .cfg-wrap,.hbody,.esp-wrap,.ok-wrap,.cols,.cols.three,.sheet-cols{grid-template-columns:minmax(0,1fr)}
   .cfg-brand{padding:22px}
@@ -548,7 +551,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="nb-x" id="noteTransTxt"></div>
         <div class="nb-m" id="noteTransMeta"></div>
       </div>
-      <div class="krow">
+      <div class="krow" id="hKpi">
         <div class="kpi"><div class="kl">Vendu sur la tablette</div><div class="kv" id="kCA">0 €</div><div class="ks" id="kSub">0 vente</div></div>
         <div class="kpi"><div class="kl">Matchs</div><div class="kv" id="kMat">0</div><div class="ks" id="kSync"></div></div>
       </div>
@@ -897,7 +900,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="card-t">La règle des 3 — à chaque client</div>
         <div class="regle"><span class="stepn">1</span><div><b>« Vous avez votre billet ? »</b><br><span>Scanne son QR code. Pas de billet ? On vend quand même.</span></div></div>
         <div class="regle"><span class="stepn">2</span><div><b>Touche les articles</b><br><span>Une touche = un article. Erreur ? « − » dans le panier.</span></div></div>
-        <div class="regle"><span class="stepn">3</span><div><b>Encaisse</b><br><span>💳 CB : tape le montant sur le terminal, attends « ACCEPTÉ ».<br>💵 Espèces : touche chaque billet reçu, rends la monnaie affichée.<br>🎁 Offert : choisis le motif.</span></div></div>
+        <div class="regle"><span class="stepn">3</span><div><b>Encaisse</b><br><span>💳 CB : tape le montant sur le terminal, attends « ACCEPTÉ ».<br>💵 Espèces : touche chaque billet reçu, rends la monnaie affichée.<br>🎁 Offert : choisis le motif.<br>⭐ Demi-abonné : scanne sa carte, jamais « Offert ».</span></div></div>
         <div class="state-line" style="margin-top:8px">Une erreur ? Bouton rouge pendant 30 s. Besoin d'aide ? « ? » en haut.</div>
         <div id="briNote" class="note-box" style="display:none">
           <div class="nb-t">Note du bénévole précédent</div>
@@ -998,7 +1001,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="list-row"><span><b>Scanner le billet</b><br><span class="c-mut">Avant d'encaisser : le prix peut baisser. Sans billet, on vend quand même.</span></span></div>
         <div class="list-row"><span><b>Demi-abonné : écharpe offerte</b><br><span class="c-mut">Scanne sa carte en boutique GP, touche « Articles à remettre ». Une seule par personne. Jamais par « Offert ».</span></span></div>
         <div class="list-row"><span><b>Retrait web payé</b><br><span class="c-mut">Article déjà payé avec le billet : scanner, remettre, ne rien encaisser.</span></span></div>
-        <div class="list-row"><span><b>🏃 Article dans l'autre boutique</b><br><span class="c-mut">Encaisser, prévenir le volant, puis toucher « Remis » quand le client l'a.</span></span></div>
+        <div class="list-row"><span><b>🏃 Article dans l'autre boutique</b><br><span class="c-mut">Le volant fait mettre l'article de côté, puis tu encaisses. Touche « Remis » quand le client l'a.</span></span></div>
       </div>
       <div>
         <div class="list-row"><span><b>CB</b><br><span class="c-mut">Tape le montant affiché sur le terminal. « ACCEPTÉ » uniquement si le terminal l'affiche, sinon « Refusé ».</span></span></div>
@@ -1009,7 +1012,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="list-row"><span><b>Fin de match</b><br><span class="c-mut">🏁 FIN → Récap → « Clôturer ce match ».</span></span></div>
       </div>
     </div>
-    <div class="row"><button class="btn btn-s" style="flex:1" id="helpTuto" onclick="closeHelp();lancerTuto()">Revoir les 4 étapes</button><button class="btn btn-p" style="flex:2" onclick="closeHelp()">Compris !</button></div>
+    <div class="row bas"><button class="btn btn-s" style="flex:1" id="helpTuto" onclick="closeHelp();lancerTuto()">Revoir les 4 étapes</button><button class="btn btn-p" style="flex:2" onclick="closeHelp()">Compris !</button></div>
   </div>
 </div>
 
@@ -1357,8 +1360,6 @@ async function hCta(){
   const ouvertes=(await dAll('sessions')).filter(s=>s.statut==='ouvert').sort((a,b)=>b.date.localeCompare(a.date));
   const today=jourLocal();
   const s=ouvertes.find(x=>x.date===today||(PIL.match&&x.date===PIL.match.dateMatch))||(PIL.match?null:ouvertes[0]);   // le bouton ouvre le match affiché
-  if(s&&s.date<today&&!(PIL.match&&s.date===PIL.match.dateMatch)&&!await demander('Ce match est du '+s.date.split('-').reverse().join('/'),esc(s.match_label)+' n\'a pas été clôturé. Les ventes d\'aujourd\'hui ne vont pas dedans.','Ouvrir le match d\'aujourd\'hui','Finir et clôturer l\'ancien',true)){ouvrirSess(s.id);return;}
-  if(s&&s.date<today&&!(PIL.match&&s.date===PIL.match.dateMatch)){openNM();return;}
   if(s)ouvrirSess(s.id);else openNM();
 }
 async function rHome(){
@@ -1370,7 +1371,7 @@ async function rHome(){
   const vCA=ventes.filter(v=>v.mode_paiement!=='Offert');
   const caS=vCA.reduce((s,v)=>s+(v.ca_ligne||0),0);
   const nbV=new Set(vCA.map(v=>v.groupe||v.id)).size;
-  $('kCA').textContent=fmtS(caS);
+  $('hKpi').style.display=vCA.length?'':'none';$('kCA').textContent=fmtS(caS);
   $('kSub').textContent=nbV+' vente'+(nbV>1?'s':'')+' · hors offerts';
   const ns=sessions.filter(s=>s.statut==='clos').length;
   $('kMat').textContent=sessions.length;
@@ -1537,6 +1538,9 @@ async function afficherBriefing(){
 async function ouvrirSess(id){
   const s=(await dAll('sessions')).find(x=>x.id===id);
   if(s&&s.statut!=='ouvert'){sess=s;await loadP();await showRecap();return;}   // match terminé : on regarde, on ne vend plus
+  const auj=jourLocal();
+  if(s&&s.date<auj&&!(PIL.match&&s.date===PIL.match.dateMatch)&&await demander('Ce match est du '+s.date.split('-').reverse().join('/'),esc(s.match_label)+' n\'a pas été clôturé. Les ventes d\'aujourd\'hui ne vont pas dedans.','Ouvrir le match d\'aujourd\'hui','Finir et clôturer l\'ancien',true)){
+    const j=(await dAll('sessions')).find(x=>x.statut==='ouvert'&&x.date===auj);if(j)return ouvrirSess(j.id);openNM();return;}
   let d=null;try{d=JSON.parse(localStorage.getItem(BROU)||'null');}catch(e){}   // lu avant : l'ouverture vide le panier affiché
   await _prepSess(id);ss('s-cai');await reprendreBrouillon(d);
 }
@@ -1604,7 +1608,7 @@ function rGrid(){
     const prix=[...new Set(tous.map(p=>Number(p.prix_vente)||0))];
     const acc=accentOf(tous[0]),dispo=tous.reduce((s,p)=>s+stockTotal(p),0);
     h+='<section><div class="pgroup-h"><span class="swatch" style="background:'+acc+'"></span><b>'+esc(mod)+'</b><span>'+(prix.length===1?fmtP(prix[0]):fmtP(Math.min(...prix))+' – '+fmtP(Math.max(...prix)))+' · '+dispo+' en stock (2 boutiques)</span></div>';
-    if(ps.length)h+='<div class="ptiles'+(mod===SANS?'':' tl')+'">'+ad.concat(en).map(tuile).join('')+'</div>';   // adultes puis enfants (👶) à la suite : moins à défiler
+    if(ps.length)h+='<div class="ptiles'+(mod===SANS?'':' tl'+(prix.length===1?' uni':''))+'">'+ad.concat(en).map(tuile).join('')+'</div>';   // adultes puis enfants (👶) à la suite : moins à défiler
     if(ep.length)h+='<div class="rupts">Épuisé : '+ep.map(p=>'<button class="ptile rupt" data-id="'+esc(p.id)+'" aria-label="'+esc(p.nom)+', épuisé">'+esc(tailleOf(p)?libTaille(p):p.nom)+(qtePan(p.id)?' ×'+qtePan(p.id):'')+'</button>').join('')+'</div>';
     h+='</section>';
   });
@@ -1853,7 +1857,7 @@ function rPan(){
   const el=$('pItems');
   if(!items.length){
     const d=derniere;
-    el.innerHTML=d?'<div class="done">'+(d.course?'':'<div class="d-ico">✓</div>')+(d.course&&d.mon>0?'':'<div class="d-amt">'+fmt(d.tot)+'</div>')+'<div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+(d.course?'':'<div class="d-next">Client suivant : touche un article</div>')+'</div>'
+    el.innerHTML=d?'<div class="done">'+(d.course?'':'<div class="d-ico">✓</div>')+(d.course&&d.mon>0?'':'<div class="d-amt">'+fmt(d.tot)+'</div>')+'<div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : le volant va le chercher</div>':'')+(d.course?'':'<div class="d-next">Client suivant : touche un article</div>')+'</div>'
       :_repr?'<div class="done"><div class="d-amt">Vente annulée</div><div class="d-next">Le client prend autre chose, ou paie autrement ?</div><button class="btn btn-p btn-big w100" onclick="reprendreArticles()">Reprendre '+(_repr.items.reduce((s,x)=>s+x.qty,0)>1?'ces '+_repr.items.reduce((s,x)=>s+x.qty,0)+' articles':'cet article')+'</button></div>'
       :'<div class="empty"><span class="stepn">2</span><br>Touche un article<br>pour l\'ajouter</div>';
     return;}
@@ -1938,7 +1942,13 @@ async function droitDemi(){
 }
 async function offrir(motif){if(!pendV)return;
   if(!retraitsIci()&&estDemi(billet)&&pendV.items.some(i=>/charpe/i.test(i.nom))){$('ov-offert').classList.remove('on');pendV=null;await demander('Écharpe du demi-abonnement','Elle se retire en boutique GP, sur scan de sa carte. Une seule par personne.','','Compris');return;}
+  if(pendV.items.some(i=>/charpe/i.test(i.nom))&&!billet){
+    const m=motif;$('ov-offert').classList.remove('on');
+    if(await demander('Écharpe offerte : est-ce un demi-abonné ?','Si oui, elle ne passe pas par « Offert » : scanne sa carte.','Oui, scanner sa carte','Non, autre raison',true)){pendV=null;ouvrirScanner();return;}
+    if(!pendV)return;pendV.motif=m;enregistrerVente();return;}
   const dr=await droitDemi();
+  if(!dr&&pendV&&estDemi(billet)&&pendV.items.some(i=>/charpe/i.test(i.nom))){$('ov-offert').classList.remove('on');pendV=null;
+    await demander('Impossible de vérifier','La fiche de ce demi-abonné n\'est pas sur la tablette : il a peut-être déjà eu son écharpe.<br>Responsable : wifi, « Mise à jour », puis rescanne.','','Compris');return;}
   if(dr){$('ov-offert').classList.remove('on');pendV=null;
     if(dr.q-dr.qr>0){if(await demander('Écharpe du demi-abonnement','Elle se remet par « Retrait web payé », pas par « Offert ». Elle sort du stock une seule fois.','Le faire maintenant','Fermer',true)){const c=billet;viderPan();ouvrirRetrait(await chercherRetrait(c.barcode),false);}}
     else await demander('Écharpe déjà remise','Ce demi-abonné a déjà eu la sienne'+(dr.remis_le?' le '+retHeure(dr.remis_le):'')+'.','','Compris');
@@ -2144,6 +2154,10 @@ async function verifierCloture(){
   {const n=Object.values(pan).reduce((q,i)=>q+i.qty,0);if(n)pb.unshift('🛒 <b>Panier pas encaissé : '+n+' article'+(n>1?'s':'')+'.</b> Encaisse-le ou vide-le d\'abord.');}
   const cr=TRF.liste.filter(t=>t.statut==='a_livrer').reduce((s,t)=>s+t.qte,0);if(cr)pb.push('🏃 '+cr+' article'+(cr>1?'s':'')+' payé'+(cr>1?'s':'')+' pas encore remis au client.');
   if([...document.querySelectorAll('.cloCk')].some(x=>!x.checked))pb.push('☐ Étape 3 : une case n\'est pas cochée.');
+  if(lireMontant('cloEspC')===''){
+    if(!await demander('Le tiroir n\'est pas compté','Compte l\'argent, fond de caisse compris.<br>Impossible ? Appelle le responsable.','Responsable : clôturer sans compter','Revenir et compter'))return;
+    pb.splice(pb.findIndex(x=>/n'est pas compté/.test(x)),1);sess.sans_comptage=true;const x=(await dAll('sessions')).find(z=>z.id===sess.id);if(x){x.sans_comptage=true;await dPut('sessions',x);}
+  }
   if(pb.length&&!await demander('Vérifie avant de clôturer',pb.join('<br>'),'Clôturer quand même','Revenir et corriger'))return;
   cloSess();
 }
@@ -2153,6 +2167,7 @@ async function cloSess(){
   const all=await dAll('sessions');const s=all.find(x=>x.id===sess.id);
   if(s){
     s.statut='clos';s.note_transmission=$('cloNote').value.trim();s.erreurs=libErreurs((await dAll('ventes')).filter(x=>x.session_id===s.id)).concat(errRelais(s));
+    if(s.sans_comptage&&lireMontant('cloEspC')==='')s.erreurs.push('Clôturé sans compter le tiroir');
     (s.controles_avant||[]).forEach(c=>{const l=(c.tpe||[]).filter(t=>t.ecart).map(t=>'CB '+(t.ecart>0?'+':'')+fmt(t.ecart));if(c.ecart_esp)l.push('tiroir '+(c.ecart_esp>0?'+':'')+fmt(c.ecart_esp));s.erreurs.push('Caisse rouverte. Première clôture : '+(l.join(', ')||'juste'));});
     (s.comptages_ecartes||[]).forEach(c=>s.erreurs.push('Comptage précédent : '+fmt(c.esp)+' pour '+fmt(c.att+FOND_CAISSE)+' attendus'));
     if(_cloP&&lireMontant('cloEspC')!==_cloP.esp)s.erreurs.push('Tiroir recompté : '+fmt(_cloP.esp)+' puis '+(lireMontant('cloEspC')===''?'rien':fmt(lireMontant('cloEspC'))));
@@ -2368,6 +2383,10 @@ async function lireImage(){
 }
 function arreterCamera(){clearInterval(_scanIv);_scanIv=null;if(_scanStream){_scanStream.getTracks().forEach(t=>t.stop());_scanStream=null;}}
 function saisieManuelle(e){e.preventDefault();const v=$('scan-manual').value.trim();if(v){arreterCamera();chercherBillet(v);}}
+function autoRelier(enDirect){
+  const b=billetLu;if(_modeRetrait||!sess||sess.statut!=='ouvert'||!b||!b.valide||b.nonVerifie||_retCour||(estDemi(b)&&!retraitsIci()))return;
+  Promise.resolve(enDirect).catch(()=>null).then(r=>{if(r)return;setTimeout(()=>{if(billetLu===b&&!_retCour&&$('ov-scan').classList.contains('on'))utiliserBillet();},900);});
+}
 async function chercherBillet(barcode){
   _retCour=await chercherRetrait(barcode);
   // 08/12/2026 : absent de la liste chargée → le CRM cherche dans Tickie. En mode « Retrait commande web »
@@ -2382,9 +2401,9 @@ async function chercherBillet(barcode){
   const bn=await chercherBenevole(barcode);
   if(bn){_retCour=null;afficherBenevole(bn);return;}
   const ab=await chercherAbonne(barcode);
-  if(ab){afficherBillet({valide:true,abo:true,prenom:ab[0],formule:ab[1],tarif:ab[1]||'Abonnement'},barcode);return;}
+  if(ab){afficherBillet({valide:true,abo:true,prenom:ab[0],formule:ab[1],tarif:ab[1]||'Abonnement'},barcode);autoRelier(enDirect);return;}
   const local=(PIL.billets||{})[barcode];
-  if(local){afficherBillet({ticket_id:local[0],tarif:local[1],valide:true},barcode);return;}
+  if(local){afficherBillet({ticket_id:local[0],tarif:local[1],valide:true},barcode);autoRelier(enDirect);return;}
   if(navigator.onLine===false){afficherNonVerifie(barcode,'Pas de réseau : vends sans remise.');return;}
   setScanStatus('⏳ Recherche du billet…');
   try{
@@ -2394,7 +2413,7 @@ async function chercherBillet(barcode){
       if(!r.ok)throw new Error('erreur '+r.status);
       t=await r.json();}finally{clearTimeout(to);}
     if(t.error)throw Object.assign(new Error(t.error),{definitif:true});
-    afficherBillet(t,barcode);
+    afficherBillet(t,barcode);autoRelier(enDirect);
   }catch(e){
     if(e.definitif)afficherBillet({valide:false,tarif:e.message},barcode);
     else afficherNonVerifie(barcode,'Pas de réseau : vends sans remise.');
