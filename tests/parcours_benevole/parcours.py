@@ -37,7 +37,7 @@ with sync_playwright() as p:
     pg.goto(base); pg.wait_for_timeout(600)
     pg.evaluate("selB('%s')"%BTQ); pg.fill('#cNom','Grand Public' if BTQ=='B1' else 'VIP'); pg.fill('#cUrl','https://script.google.com/macros/s/x/exec'); pg.fill('#cContact','Clément — 06 00 00 00 00'); pg.evaluate('vCfg()'); pg.click('#cBtn'); pg.wait_for_timeout(500)
     pg.evaluate('syncCat()'); pg.wait_for_timeout(1500); pg.evaluate('rHome()'); shot('accueil')
-    pg.click('#hCtaBtn'); pg.wait_for_timeout(300); pg.fill('#mAdv','Chaumont'); pg.fill('#mBen','Marie'); shot('nouveau_match')
+    pg.click('#hCtaBtn'); pg.wait_for_timeout(300); pg.fill('#mAdv','Chaumont'); pg.fill('#mBen','Marie'); pg.fill('#mFond','30'); shot('nouveau_match')
     pg.evaluate('createSess()'); pg.wait_for_timeout(500); shot('apres_ouverture')
     ok=[0]
     def T(c,m):

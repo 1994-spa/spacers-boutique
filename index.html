@@ -458,6 +458,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 .rrow .ri small{display:block;font-size:16px;color:var(--muted);font-weight:600}
 
 /* ── Portrait : tout passe en une colonne ── */
+.pinam{font-size:18px}.step span,.regle div span,.list-row{font-size:17px}
 @media (orientation:portrait){
   .cfg-wrap,.hbody,.esp-wrap,.ok-wrap,.cols,.cols.three,.sheet-cols{grid-template-columns:minmax(0,1fr)}
   .cfg-brand{padding:22px}
@@ -707,7 +708,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 <!-- ══ RÉCAP ══ -->
 <div id="s-rec" class="screen">
   <div class="tb">
-    <button class="tb-btn back" onclick="ss('s-cai')" aria-label="Retour">←</button>
+    <button class="tb-btn back" onclick="retourRecap()" aria-label="Retour">←</button>
     <div class="tb-mid"><div class="tb-match" id="rTit">Récapitulatif</div></div>
     <div class="tb-right"><div class="tb-badge" id="rBdg">B1</div></div>
   </div>
@@ -723,8 +724,10 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       <div class="card"><div class="card-t">🧾 Remise de caisse</div><div id="rModes"></div>
         <div class="esphigh" id="espHigh"><div class="esphl">💵 TIROIR À REMETTRE<br><span style="font-size:16px;font-weight:700" id="espDet"></span></div><div class="esphv" id="espHV">0 €</div></div>
       </div>
-      <button class="btn btn-err btn-big w100" onclick="ouvrirCloture()">🏁 Clôturer ce match</button>
-      <button class="btn btn-s w100" onclick="ss('s-cai')">Continuer les ventes</button>
+      <div class="state-line" id="recFini" style="display:none"></div>
+      <button class="btn btn-err btn-big w100" id="recClo" onclick="ouvrirCloture()">🏁 Clôturer ce match</button>
+      <button class="btn btn-s w100" id="recCont" onclick="retourRecap()">Continuer les ventes</button>
+      <button class="btn btn-q w100" id="recRouv" style="display:none" onclick="rouvrirMatch()">Responsable : rouvrir la caisse</button>
     </div>
     <div class="col"><div class="card"><div class="card-t">Top produits</div><div id="rProd"></div></div></div>
     <div class="col"><div class="card"><div class="card-t">Stock restant</div><div id="rSto"></div></div></div>
@@ -879,7 +882,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
           <label class="coche"><input type="checkbox" class="cloCk"> <span>Tout le tiroir remis au responsable, sous enveloppe <span id="cloEnv"></span></span></label>
           <label class="coche"><input type="checkbox" class="cloCk"> Invendus rangés dans les cartons</label>
         </div>
-        <button class="btn btn-err btn-big w100" onclick="verifierCloture()">Confirmer la clôture →</button>
+        <button class="btn btn-s btn-big w100" id="cloFin" onclick="verifierCloture()">Confirmer la clôture →</button>
         <button class="btn btn-q w100" onclick="document.getElementById('ov-cloture').classList.remove('on')">Annuler</button>
       </div>
     </div>
@@ -903,7 +906,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         </div>
         <div class="state-line" id="briPil" style="margin-top:10px"></div>
       </div>
-      <div><div class="card-t">Stock au démarrage</div><div id="briStock" class="scroll" style="max-height:44dvh"></div></div>
+      <div><div class="card-t">Stock au démarrage : épuisés d'abord</div><div id="briStock" class="scroll" style="max-height:44dvh"></div></div>
     </div>
     <button class="btn btn-p btn-big w100" onclick="document.getElementById('ov-briefing').classList.remove('on')">C'est parti ! 🚀</button>
   </div>
@@ -921,6 +924,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       <div><label class="lbl" for="mHeu">Heure</label><input class="inp" id="mHeu" type="time" value="20:00"></div>
       <div><label class="lbl" for="mBen">Bénévole(s)</label><input class="inp" id="mBen" placeholder="ex : Marie, Thomas" autocomplete="off"></div>
     </div>
+    <div><label class="lbl" for="mFond">💵 Fond de caisse compté dans le tiroir</label><input class="inp" id="mFond" inputmode="decimal" placeholder="Total en €" autocomplete="off"></div>
     <button class="btn btn-p btn-big w100" onclick="createSess()">Ouvrir la caisse →</button>
     <button class="btn btn-q w100" onclick="closeNM()">Annuler</button>
   </div>
@@ -992,6 +996,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="list-row"><span><b>Ajouter un article</b><br><span class="c-mut">Toucher une carte produit. Chaque toucher = +1.</span></span></div>
         <div class="list-row"><span><b>Modifier la quantité</b><br><span class="c-mut">Boutons + et − dans le panier à droite.</span></span></div>
         <div class="list-row"><span><b>Scanner le billet</b><br><span class="c-mut">Avant d'encaisser : le prix peut baisser. Sans billet, on vend quand même.</span></span></div>
+        <div class="list-row"><span><b>Demi-abonné : écharpe offerte</b><br><span class="c-mut">Scanne sa carte en boutique GP, touche « Articles à remettre ». Une seule par personne. Jamais par « Offert ».</span></span></div>
         <div class="list-row"><span><b>Retrait web payé</b><br><span class="c-mut">Article déjà payé avec le billet : scanner, remettre, ne rien encaisser.</span></span></div>
         <div class="list-row"><span><b>🏃 Article dans l'autre boutique</b><br><span class="c-mut">Encaisser, prévenir le volant, puis toucher « Remis » quand le client l'a.</span></span></div>
       </div>
@@ -1126,7 +1131,7 @@ const TPE_LISTE=[
   {id:'6053438-003',lib:'A920 Buvette 3'},
   {id:'6053438-004',lib:'A920 Désoiffeur'},
 ];
-const APP_VERSION='v24';   // à contrôler sur chaque tablette avant le match (accueil)
+const APP_VERSION='v25';   // à contrôler sur chaque tablette avant le match (accueil)
 const FOND_CAISSE=30; // registre : 30 € par boutique
 const tpeDefaut=()=>(TPE_LISTE.find(t=>t.stand===CFG.boutique_id)||TPE_LISTE[0]).id;
 const tpeLib=id=>{const t=TPE_LISTE.find(x=>x.id===id);return t?t.lib+' (n° '+t.id+')':(id||'terminal non indiqué');};
@@ -1372,7 +1377,7 @@ async function rHome(){
   const vm={};ventes.forEach(v=>{if(!vm[v.session_id])vm[v.session_id]={ca:0,g:new Set()};if(v.mode_paiement!=='Offert')vm[v.session_id].ca+=v.ca_ligne||0;vm[v.session_id].g.add(v.groupe||v.id);});
   const ouverte=[...sessions].filter(s=>s.statut==='ouvert').sort((a,b)=>b.date.localeCompare(a.date))[0];
   const m=PIL.match,ht=$('heroMatch');
-  const stock=prods.filter(p=>p.actif!==false).reduce((a,p)=>a+Math.max(0,Number(p.stock)||0),0);
+  const sr=await stockReel(),stock=prods.filter(p=>p.actif!==false).reduce((a,p)=>a+sr(p),0);
   $('heroStock').textContent=prods.length?stock:'—';
   $('heroBillets').textContent=m?Object.keys(PIL.billets||{}).length:'—';
   if(m){
@@ -1390,10 +1395,12 @@ async function rHome(){
     $('heroSub').textContent='Avec le wifi : Mise à jour → « Charger le match » pour récupérer le match et les billets.';
     $('heroK').textContent='Boutique '+nomPt(CFG.boutique_id);
   }
+  const finie=!ouverte&&sessions.filter(s=>s.statut==='clos').sort((a,b)=>b.date.localeCompare(a.date))[0];
+  if(finie){$('heroK').textContent='Match clôturé';ht.textContent='Merci !';ht.className='hero-t';$('heroSub').textContent='Rends la tablette au responsable. Lui : wifi, puis « Mise à jour » → « Envoyer toutes les ventes ».';}
   const cible=ouverte&&(!m||ouverte.date===m.dateMatch)?ouverte:null;
   const sv=cible?(vm[cible.id]||{ca:0,g:new Set()}):null;
   $('heroCA').textContent=sv?fmtS(sv.ca):'0 €';$('heroCAl').textContent=sv?sv.g.size+' vente'+(sv.g.size>1?'s':'')+' ce match':'vendu ce match';
-  $('hCtaBtn').textContent=cible?'Reprendre la caisse →':'Ouvrir la caisse →';
+  $('hCtaBtn').textContent=cible?'Reprendre la caisse →':finie?'Ouvrir un autre match':'Ouvrir la caisse →';$('hCtaBtn').style.opacity=finie?'.6':'';
   // Tuiles d'état
   const tile=(id,cls,v,t)=>{const e=$(id);e.className='stile '+cls;$(id+'V').textContent=v;$(id+'S').textContent=t;};
   tile('stCat',prods.length?'ok':'err',prods.length?prods.filter(p=>p.actif!==false).length+' produits':'Vide',prods.length?stock+' articles en stock':'Mise à jour → Mettre à jour');
@@ -1459,7 +1466,7 @@ function infoMatchTickie(nom,dateIso){
 }
 // [/match-tickie]
 function openNM(){
-  $('mDat').value=jourLocal();$('mAdv').value='';$('mBen').value='';
+  $('mDat').value=jourLocal();$('mAdv').value='';$('mBen').value='';$('mFond').value='';
   const m=PIL.match,box=$('nmPil');
   if(m){
     const im=infoMatchTickie(m.nom,m.date);
@@ -1474,10 +1481,14 @@ function closeNM(){$('ov-nm').classList.remove('on');}
 async function createSess(){
   const adv=$('mAdv').value.trim();if(!adv){toast('Entre le nom de l\'adversaire');return;}
   if(!$('mBen').value.trim()){toast('Entre le prénom du ou des bénévoles de la caisse');$('mBen').focus();return;}   // 23/11/2026 : obligatoire
+  const fd=lireMontant('mFond');
+  if(horsBornes(fd)){toast('Montant du fond à vérifier');return;}
+  if(fd===''){if(!await demander('Fond de caisse pas compté','Il doit y avoir '+fmt(FOND_CAISSE)+' dans le tiroir.','Ouvrir sans compter','Revenir et compter'))return;}
+  else if(ecartSigne(fd,FOND_CAISSE)&&!await demander('Le fond n\'est pas de '+fmt(FOND_CAISSE),'Compté : '+fmt(fd)+'.<br>Appelle le responsable avant d\'ouvrir.','Ouvrir avec cet écart','Recompter'))return;
   const date=$('mDat').value;
   const s={id:uid(),boutique_id:CFG.boutique_id,boutique_nom:CFG.boutique_nom,saison:CFG.saison,
     match_label:'Spacer\'s vs '+adv,date,heure:$('mHeu').value,
-    benevole:$('mBen').value.trim(),statut:'ouvert',stock_ouverture:prods.map(p=>({id:p.id,stock:p.stock})),
+    benevole:$('mBen').value.trim(),fond_compte:fd===''?null:fd,statut:'ouvert',stock_ouverture:prods.map(p=>({id:p.id,stock:p.stock})),
     tickie_event_id:(PIL.match&&PIL.match.dateMatch===date)?PIL.match.eventId:''};
   await dPut('sessions',s);
   if(CFG.tpe){delete CFG.tpe;await dPut('config',{...CFG,id:'main',key:'main'});}   // 25/11 : chaque session repart sur le terminal du stand
@@ -1505,7 +1516,7 @@ async function _prepSess(id){
 }
 async function afficherBriefing(){
   const el=$('briStock');
-  el.innerHTML=prods.length?triProduits(prods.filter(p=>p.actif!==false)).map(p=>{
+  el.innerHTML=prods.length?'<div class="c-mut" style="font-size:16px">↕ Fais défiler pour tout voir</div>'+triProduits(prods.filter(p=>p.actif!==false)).sort((a,b)=>(stockOf(a)>3)-(stockOf(b)>3)||(stockOf(a)<=3?stockOf(a)-stockOf(b):0)).map(p=>{
     const st=stockOf(p),cl=st===0?'c-err':st<=3?'c-warn':'c-ok',w=st===0?' · RUPTURE':st<=3?' · bientôt épuisé':'';
     return '<div class="list-row"><span>'+esc(p.nom)+'<span class="'+cl+'" style="font-size:16px;font-weight:800">'+w+'</span></span><b class="'+cl+'">'+st+'</b></div>';
   }).join(''):'<div class="empty">Catalogue non chargé — touche Mise à jour</div>';
@@ -1519,7 +1530,33 @@ async function afficherBriefing(){
   else{bp.className='hidden';bp.textContent='';}
   $('ov-briefing').classList.add('on');
 }
-async function ouvrirSess(id){await _prepSess(id);ss('s-cai');}
+async function ouvrirSess(id){
+  const s=(await dAll('sessions')).find(x=>x.id===id);
+  if(s&&s.statut!=='ouvert'){sess=s;await loadP();await showRecap();return;}   // match terminé : on regarde, on ne vend plus
+  let d=null;try{d=JSON.parse(localStorage.getItem(BROU)||'null');}catch(e){}   // lu avant : l'ouverture vide le panier affiché
+  await _prepSess(id);ss('s-cai');await reprendreBrouillon(d);
+}
+// Clôturé par erreur, pas encore envoyé : le responsable peut rouvrir. Déjà envoyé au club : jamais (les ventes ne repartiraient pas).
+async function rouvrirMatch(){
+  const s=(await dAll('sessions')).find(x=>x.id===sess.id);if(!s||s.statut!=='clos')return;
+  if(!await demander('Rouvrir ce match ?','Réservé au responsable. La caisse devra être comptée et clôturée de nouveau.','Oui, rouvrir la caisse','Non'))return;
+  s.statut='ouvert';s.reouvertures=(s.reouvertures||[]).concat([new Date().toISOString()]);delete s.controle;delete s.comptage;_cloS='';_cloP=null;await dPut('sessions',s);await ouvrirSess(s.id);
+}
+// Panier gardé si la page se recharge ou si la tablette s'éteint
+const BROU='brouillon_caisse';
+function garderBrouillon(){try{if(!sess)return;const l=Object.values(pan);if(!l.length){localStorage.removeItem(BROU);return;}
+  localStorage.setItem(BROU,JSON.stringify({s:sess.id,pan,billet,cb:!!(pendV&&pendV.mode==='CB'),ts:Date.now()}));}catch(e){}}
+function oublierBrouillon(){try{localStorage.removeItem(BROU);}catch(e){}}
+async function reprendreBrouillon(d){
+  if(!d||!sess||d.s!==sess.id||Date.now()-d.ts>6*36e5||Object.keys(pan).length)return;
+  $('ov-briefing').classList.remove('on');pan=d.pan||{};billet=d.billet||null;
+  Object.values(pan).forEach(i=>{if(i.src||i.libre)return;const p=prods.find(x=>x.id===i.id);if(p)p.ss=(stockOf(p)||0)-i.qty;});
+  rGrid();rPan();if(d.cb)try{localStorage.setItem(BROU,JSON.stringify(d));}catch(e){}   // la question du paiement survit à un 2e rechargement
+  if(!d.cb){toast('Panier en cours retrouvé');return;}
+  const T=totaux(Object.values(pan),billet);
+  if(await demander('Paiement CB de '+fmt(T.net)+' interrompu','Regarde le terminal ou le ticket du client : a-t-il affiché <b>ACCEPTÉ</b> ?','Oui, le client a payé','Non, pas payé',true)){payer('CB');$('cbYes').disabled=false;await enregistrerVente();}
+  else {pendV=null;garderBrouillon();toast('Panier gardé : encaisse le client');}
+}
 
 // ── CAISSE ────────────────────────────────────
 function rCai(){
@@ -1630,7 +1667,7 @@ function demanderCourse(p){
   _courseP=p;const au=stockAutreEst(p),a=nomPt(autreB()),ici=nomPt(CFG.boutique_id);
   $('courseTxt').innerHTML='Plus de <b>'+esc(p.nom)+'</b> en boutique '+ici+'.<br>'+
     (au===null?'Stock '+a+' inconnu (catalogue à recharger) : le volant vérifie sur place.':'Il en reste <b>≈'+au+'</b> en boutique '+a+'.')+
-    '<br><br>Le client paie ici, maintenant. Le volant va chercher l\'article en '+a+' et le rapporte.';
+    '<br><br><b>D\'abord, le volant demande à '+a+' de le mettre de côté.</b> Ensuite le client paie ici.';
   $('courseOuiBtn').textContent='🏃 Oui, le volant va le chercher en '+a;
   $('ov-course').classList.add('on');
 }
@@ -1800,7 +1837,7 @@ function majPaiementEnCours(){
 }
 function rPan(){
   const items=Object.values(pan),T=totaux(items,billet),tot=T.net,cnt=items.reduce((s,i)=>s+i.qty,0);
-  majUndo();$('pBdg').textContent=cnt;$('pTot').textContent=fmt(tot);
+  garderBrouillon();majUndo();$('pBdg').textContent=cnt;$('pTot').textContent=fmt(tot);
   const pr=$('pRem');pr.innerHTML=htmlRemise(T);pr.style.display=T.remise>0?'block':'none';
   $('scanZone').innerHTML=billet
     ?(billet.ben
@@ -1876,7 +1913,7 @@ function payer(mode){
   majPaiementEnCours();
   rPayScan();rTpe();
   const y=$('cbYes');y.disabled=true;setTimeout(()=>{y.disabled=false;},1200); // évite le double toucher
-  ss('s-cb');
+  ss('s-cb');garderBrouillon();
 }
 // Bouton billet sur les écrans de paiement : on scanne pendant que le client paie
 function rPayScan(){
@@ -1888,8 +1925,19 @@ function rPayScan(){
   });
 }
 function cbAccepte(){if(!pendV||$('cbYes').disabled)return;enregistrerVente();}
-function cbRefuse(){pendV=null;ss('s-cai');toast('Paiement non enregistré — le panier est conservé');}
-function offrir(motif){if(!pendV)return;pendV.motif=motif;$('ov-offert').classList.remove('on');enregistrerVente();}
+function cbRefuse(){pendV=null;garderBrouillon();ss('s-cai');toast('Paiement non enregistré — le panier est conservé');}
+// Écharpe offerte des demi-abonnés : une seule, par le scan ; jamais par « Offert »
+async function droitDemi(){
+  if(!billet||!pendV||!pendV.items.some(i=>/charpe/i.test(i.nom)))return null;
+  const r=await chercherRetrait(billet.barcode);return r?(r.items||[]).find(it=>/^DEMI\|/.test(it.cle||''))||null:null;
+}
+async function offrir(motif){if(!pendV)return;
+  const dr=await droitDemi();
+  if(dr){$('ov-offert').classList.remove('on');pendV=null;
+    if(dr.q-dr.qr>0){if(await demander('Écharpe du demi-abonnement','Elle se remet par « Retrait web payé », pas par « Offert ». Elle sort du stock une seule fois.','Le faire maintenant','Fermer',true)){const c=billet;viderPan();ouvrirRetrait(await chercherRetrait(c.barcode),false);}}
+    else await demander('Écharpe déjà remise','Ce demi-abonné a déjà eu la sienne'+(dr.remis_le?' le '+retHeure(dr.remis_le):'')+'.','','Compris');
+    return;}
+  if(!pendV)return;pendV.motif=motif;$('ov-offert').classList.remove('on');enregistrerVente();}
 function ouvrirEsp(){
   const items=Object.values(pan);if(!items.length){toast('Panier vide');return;}
   const tot=items.reduce((s,i)=>s+i.prix_vente*i.qty,0);
@@ -1925,6 +1973,7 @@ function valEsp(){if(!pendV||pendV.monnaie<0||$('nkOk').disabled)return;enregist
 // Enregistre la vente et revient directement à la caisse (pas d'écran intermédiaire)
 async function enregistrerVente(){
   if(!pendV)return;
+  if(!sess||sess.statut!=='ouvert'){alert('Ce match est terminé : aucune vente possible. Reviens à l\'accueil et ouvre le match du jour.');return;}
   const {mode,tot,items,monnaie,motif}=pendV;pendV=null;espCts=0;
   const now=new Date().toISOString(),grp=uid(),b=billet;
   // Pas de remise sur un article offert
@@ -2014,7 +2063,10 @@ async function annuler(){
 }
 
 // ── RÉCAP ─────────────────────────────────────
+function retourRecap(){if(sess&&sess.statut==='ouvert')ss('s-cai');else goHome();}
 async function showRecap(){
+  const fini=sess.statut!=='ouvert';$('recClo').style.display=fini?'none':'';$('recCont').textContent=fini?'← Retour à l\'accueil':'Continuer les ventes';
+  $('recRouv').style.display=sess.statut==='clos'?'':'none';$('recFini').style.display=fini?'':'none';$('recFini').textContent=sess.statut==='synchro'?'Match terminé et envoyé au club : on ne peut plus y vendre.':'Match clôturé, à envoyer au club : on ne peut plus y vendre.';
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
   $('rTit').textContent=sess.match_label;$('rBdg').textContent=nomPt(CFG.boutique_id);
   const vc=v.filter(x=>x.mode_paiement!=='Offert');
@@ -2031,7 +2083,7 @@ async function showRecap(){
   const pm={};vc.forEach(x=>{if(!pm[x.produit_nom])pm[x.produit_nom]={nb:0,ca:0};pm[x.produit_nom].nb+=x.quantite;pm[x.produit_nom].ca+=x.ca_ligne;});
   const top=Object.entries(pm).sort((a,b)=>b[1].ca-a[1].ca).slice(0,8);
   $('rProd').innerHTML=top.map(([n,val])=>'<div class="list-row"><span>'+esc(n)+' <span class="c-mut">×'+val.nb+'</span></span><b>'+fmtS(val.ca)+'</b></div>').join('')||'<div class="empty">Aucune vente</div>';
-  $('rSto').innerHTML=triProduits(prods.filter(p=>p.actif!==false)).map(p=>{const rest=stockLocal(p,v),base=Math.max(1,(Number(p.stock)||0)+recuPour(p)),pct=Math.min(100,Math.round(rest/base*100)),cl=rest===0?'var(--err)':pct<30?'var(--warn)':'var(--ok)';
+  $('rSto').innerHTML=triProduits(prods.filter(p=>p.actif!==false)).map(p=>{const sc=fini&&(sess.stock_cloture||[]).find(x=>x.produit_id===p.id),rest=sc?sc.stock_restant:stockLocal(p,v),base=Math.max(1,(Number(p.stock)||0)+recuPour(p)),pct=Math.min(100,Math.round(rest/base*100)),cl=rest===0?'var(--err)':pct<30?'var(--warn)':'var(--ok)';
     return '<div class="strow"><span class="stnam">'+esc(p.nom)+'</span><div class="stbg"><div class="stfil" style="width:'+pct+'%;background:'+cl+'"></div></div><span class="stval" style="color:'+cl+'">'+rest+'</span></div>';
   }).join('')||'<div class="empty">Aucun produit</div>';
   ss('s-rec');
@@ -2044,7 +2096,7 @@ function voirEcarts(){
   rCloVu();rCloEcarts();
   const id=sess.id,c=_cloP;sess.comptage=c;dAll('sessions').then(l=>{const x=l.find(z=>z.id===id);if(x&&x.statut==='ouvert'){x.comptage=c;return dPut('sessions',x);}}).catch(e=>console.error(e));   // gardé si la tablette redémarre
 }
-function rCloVu(){const v=!!_cloP;$('cloCons').style.display=v?'none':'';$('cloAtt').style.display=v?'':'none';$('cloVoir').style.display=v?'none':'';document.querySelectorAll('#cloCtlRows .c-att,#cloCtlRows .ctl-ec').forEach(e=>{e.style.display=v?'':'none';});}
+function rCloVu(){const v=!!_cloP;$('cloFin').className='btn btn-big w100 '+(v?'btn-err':'btn-s');$('cloCons').style.display=v?'none':'';$('cloAtt').style.display=v?'':'none';$('cloVoir').style.display=v?'none':'';document.querySelectorAll('#cloCtlRows .c-att,#cloCtlRows .ctl-ec').forEach(e=>{e.style.display=v?'':'none';});}
 async function ouvrirCloture(){
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
   const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;const espV=totauxCloture(v).esp;if(!memeClo)_cloP=sess.comptage||null;if(_cloP&&_cloP.att!==espV&&ecartSigne(_cloP.esp,_cloP.att+FOND_CAISSE)){const l=sess.comptages_ecartes=(sess.comptages_ecartes||[]).concat([_cloP]);dAll('sessions').then(a=>{const x=a.find(z=>z.id===_cloS);if(x){x.comptages_ecartes=l;return dPut('sessions',x);}}).catch(e=>console.error(e));}if((_cloP&&_cloP.att!==espV)||(memeClo&&_cloE!==espV)){_cloP=null;const i=garde.findIndex(g=>g[0]==='cloEspC');if(i>=0)garde.splice(i,1);}_cloE=espV;   // fermer puis rouvrir garde ce qui était saisi
@@ -2083,6 +2135,7 @@ async function verifierCloture(){
     if(e===null)pb.push('💵 Le tiroir n\'est pas compté.');else if(Math.abs(e)>=0.005)pb.push('💵 Tiroir : écart de <b>'+(e>0?'+':'')+fmt(e)+'</b>.');
     (T.tpe.length?T.tpe:[]).forEach((t,i)=>{const c=ecartSigne(lireMontant('cloTpe'+i),t.cb);if(c===null)pb.push('💳 Ticket CB : à compléter par le responsable.');else if(Math.abs(c)>=0.005)pb.push('💳 CB : écart de <b>'+(c>0?'+':'')+fmt(c)+'</b>.');});
   }
+  {const n=Object.values(pan).reduce((q,i)=>q+i.qty,0);if(n)pb.unshift('🛒 <b>Panier pas encaissé : '+n+' article'+(n>1?'s':'')+'.</b> Encaisse-le ou vide-le d\'abord.');}
   const cr=TRF.liste.filter(t=>t.statut==='a_livrer').reduce((s,t)=>s+t.qte,0);if(cr)pb.push('🏃 '+cr+' article'+(cr>1?'s':'')+' payé'+(cr>1?'s':'')+' pas encore remis au client.');
   if([...document.querySelectorAll('.cloCk')].some(x=>!x.checked))pb.push('☐ Étape 3 : une case n\'est pas cochée.');
   if(pb.length&&!await demander('Vérifie avant de clôturer',pb.join('<br>'),'Clôturer quand même','Revenir et corriger'))return;
@@ -2107,10 +2160,13 @@ async function cloSess(){
   pilEnvoyer(true);
   goHome();
 }
-async function goHome(){const u=$('undo');clearInterval(undoIv);u._t=0;sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
+async function goHome(){oublierBrouillon();const u=$('undo');clearInterval(undoIv);u._t=0;sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
 
 // ── AIDE & STOCK ──────────────────────────────
+// Stock réel du stand : catalogue moins les ventes pas encore envoyées au club
+async function stockReel(){const se=new Set((await dAll('sessions')).filter(x=>x.statut!=='synchro').map(x=>x.id)),v=(await dAll('ventes')).filter(x=>se.has(x.session_id));return p=>stockLocal(p,v);}
 async function rPilotage(){
+  const sr=await stockReel();
   $('pilBdg').textContent=nomPt(CFG.boutique_id)||'?';
   const contact=CFG.contact_urgence||'Non configuré';
   $('pilContact').textContent=contact;
@@ -2120,8 +2176,8 @@ async function rPilotage(){
   if(lastNote){$('pilNoteTxt').textContent=lastNote.note_transmission;$('pilNoteMeta').textContent='De '+(lastNote.benevole||'bénévole précédent')+' · '+lastNote.date;$('pilNotePrec').style.display='block';}
   else $('pilNotePrec').style.display='none';
   $('pilStock').innerHTML=prods.length?triProduits(prods.filter(p=>p.actif!==false)).map(p=>{
-    const cl=p.stock===0?'c-err':p.stock<=3?'c-warn':'c-ok',au=stockAutreEst(p);
-    return '<div class="list-row"><span>'+esc(p.nom)+(au!==null?' <span class="c-mut" style="font-size:16px">· ≈'+au+' en '+nomPt(autreB())+'</span>':'')+'</span><b class="'+cl+'">'+p.stock+'</b></div>';
+    const st=sr(p),cl=st===0?'c-err':st<=3?'c-warn':'c-ok',au=stockAutreEst(p);
+    return '<div class="list-row"><span>'+esc(p.nom)+(au!==null?' <span class="c-mut" style="font-size:16px">· ≈'+au+' en '+nomPt(autreB())+'</span>':'')+'</span><b class="'+cl+'">'+st+'</b></div>';
   }).join(''):'<div class="empty">Catalogue vide</div>';
 }
 async function saveContact(){
@@ -2351,7 +2407,7 @@ function afficherBillet(t,barcode){
   // Carte abonné : liste du CRM, ou à défaut tarif Tickie d'abonnement renvoyé par le relais
   const abo=valide&&(t.abo||/abonnement/i.test(String(t.tarif||'')));
   billetLu={ticket_id:t.ticket_id||t._id||'',barcode:t.barcode||barcode,tarif:t.tarif||'',prenom,valide,abo:!!abo,formule:t.formule||(abo?t.tarif:'')||''};
-  if(abo){const hhA=tauxHappyHour(),txA=Math.max(Number(ABO.remise)||0.10,hhA);montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">'+(hhA>(Number(ABO.remise)||0.10)?'🎉 Happy hour : remise −':'Remise −')+Math.round(txA*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':''),true);return;}
+  if(abo){const hhA=tauxHappyHour(),txA=Math.max(Number(ABO.remise)||0.10,hhA);montrerResultat('','<div class="scan-state">⭐ Carte abonné valide</div><div class="scan-tarif">'+(hhA>(Number(ABO.remise)||0.10)?'🎉 Happy hour : remise −':'Remise −')+Math.round(txA*100)+' % sur le panier</div>'+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(billetLu.formule?'<div class="scan-meta">'+esc(billetLu.formule)+'</div>':'')+(!retraitsIci()&&/demi|spationaute|cours de saison/i.test(billetLu.formule+' '+billetLu.tarif)?'<div class="scan-meta"><b>🎁 Écharpe offerte : à retirer en boutique GP</b></div>':''),true);return;}
   const hh=tauxHappyHour(),txB=Math.max(Number(REG.remise_billet)||0,hh);
   const remB=valide&&txB>0?'<div class="scan-meta">'+(hh>(Number(REG.remise_billet)||0)?'🎉 Happy hour : remise −':'🎫 Remise −')+Math.round(txB*100)+' % sur le panier (hors pack et tarif partenaire)</div>':'';
   montrerResultat(valide?'':'ko','<div class="scan-state">'+(valide?'✅ Billet valide':'❌ Billet non valide')+'</div><div class="scan-tarif">'+esc(billetLu.tarif||'Tarif inconnu')+'</div>'+remB+(prenom?'<div class="scan-meta">'+esc(prenom)+'</div>':'')+(t.tribune?'<div class="scan-meta">📍 '+esc(t.tribune)+'</div>':''),valide);
@@ -2475,7 +2531,7 @@ function ouvrirRetraits(){
   if(!(RET.retraits||[]).length)toast('Liste des retraits vide : Mise à jour → « Mettre à jour le catalogue » (wifi)',4500);
   _modeRetrait=true;ouvrirScanner();
 }
-function ouvrirRetraitDepuisScan(){const r=_retCour;fermerScanner();ouvrirRetrait(r,false);}
+function ouvrirRetraitDepuisScan(){const r=_retCour;if(billetLu&&billetLu.valide&&!_modeRetrait){utiliserBillet();}else fermerScanner();ouvrirRetrait(r,false);}
 function ouvrirRetraitRecherche(){fermerScanner();_retCour=null;_retEtape='recherche';$('ov-ret').classList.add('on');rRetrait();setTimeout(()=>{const i=$('ret-nom');if(i)i.focus();},60);}
 function ouvrirRetrait(r,parNom){
   _retCour=r;_retParNom=!!parNom;_retEtape='fiche';_retSel={};
@@ -2570,7 +2626,7 @@ async function validerRetrait(){
   if(!nouv.length)return;
   RET.attente=(RET.attente||[]).concat(nouv);retIndexer();
   // Stock local des maillots remis (le CRM fait de même à la réception)
-  for(const rm of nouv){if(!rm.ref)continue;const p=prods.find(x=>refOf(x)===rm.ref);if(!p)continue;
+  for(const rm of nouv){const p=rm.ref?prods.find(x=>refOf(x)===rm.ref):/charpe/i.test(rm.produit)?prods.find(x=>refOf(x)==='ECH-TU'):null;if(!p)continue;
     p.ss=(stockOf(p)||0)-rm.quantite;p.stock=(Number(p.stock)||0)-rm.quantite;
     const {ss,...brut}=p;await dPut('produits',brut);}
   await dPut('config',RET);
@@ -2663,10 +2719,11 @@ function ouvrirPlus(){$('ov-plus').classList.add('on');}
 function fermerPlus(){$('ov-plus').classList.remove('on');}
 // Passage de caisse en cours de match : les ventes suivantes portent le nouveau prénom
 function ouvrirRelais(){if(_relS!==sess.id){_relS=sess.id;_relP=null;$('relNom').value='';$('relNote').value='';}$('relEsp').value='';$('ov-relais').classList.add('on');}
-const errRelais=s=>{let av=0;return((s&&s.releves)||[]).map(r=>{   // chaque relais ne porte que SA variation
+const ecFond=s=>s&&typeof s.fond_compte==='number'?ecartSigne(s.fond_compte,FOND_CAISSE)||0:0;
+const errRelais=s=>{let av=ecFond(s);return(av?['Ouverture '+(s.releves&&s.releves[0]?s.releves[0].de:s.benevole||'')+' : fond de '+fmt(s.fond_compte)+' au lieu de '+fmt(FOND_CAISSE)]:s&&s.fond_compte===null?['Ouverture : fond non compté']:[]).concat(((s&&s.releves)||[]).map(r=>{   // chaque relais ne porte que SA variation
   const q='Relais '+(r.de||'?')+' → '+r.vers+' : tiroir ';if(r.ecart_esp===null||r.ecart_esp===undefined)return q+'non compté'+(r.premier_comptage!=null?' (1er comptage '+fmt(r.premier_comptage)+')':'');
   const d=Math.round((r.ecart_esp-av)*100)/100;av=r.ecart_esp;const re=r.premier_comptage!=null&&r.premier_comptage!==r.esp_comptees;
-  return d||re?q+(d?(d>0?'+':'')+fmt(d):'juste')+(re?' (1er comptage '+fmt(r.premier_comptage)+')':''):'';}).filter(Boolean);};
+  return d||re?q+(d?(d>0?'+':'')+fmt(d):'juste')+(re?' (1er comptage '+fmt(r.premier_comptage)+')':''):'';})).filter(Boolean);};
 let _relS='',_relP=null;   // saisie du relais gardée si un client arrive ; _relP : premier comptage
 async function validerRelais(){
   const n=$('relNom').value.trim(),t=$('relNote').value.trim();if(!n){toast('Écris le prénom');$('relNom').focus();return;}
@@ -2675,9 +2732,9 @@ async function validerRelais(){
   if(horsBornes(cpt)){toast('Montant du tiroir à vérifier');return;}
   if(ec!==null&&(!_relP||_relP.att!==att))_relP={v:cpt,att};
   if(ec===null){if(!await demander('Tiroir pas compté','S\'il manque de l\'argent ce soir, on ne saura pas quand.','Passer sans compter','Revenir et compter'))return;}
-  const dej=((s.releves||[]).filter(r=>r.ecart_esp!=null).pop()||{}).ecart_esp||0;
-  if(ec!==null&&Math.abs(ec)>=0.005&&!await demander(ec<0?'Il manque '+fmt(-ec):'Il y a '+fmt(ec)+' en trop','Compté : '+fmt(cpt)+'<br>Attendu : '+fmt(att)+(dej?'<br>Dont '+(dej>0?'+':'')+fmt(dej)+' déjà noté au relais précédent':''),'Continuer avec cet écart','Recompter'))return;
-  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,premier_comptage:_relP?_relP.v:null,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;_relS='';_relP=null;
+  const dej=((s.releves||[]).filter(r=>r.ecart_esp!=null).pop()||{ecart_esp:ecFond(s)}).ecart_esp||0;
+  if(ec!==null&&Math.abs(ec)>=0.005&&!await demander(ec<0?'Il manque '+fmt(-ec):'Il y a '+fmt(ec)+' en trop','Compté : '+fmt(cpt)+'<br>Attendu : '+fmt(att)+(dej?'<br>Dont '+(dej>0?'+':'')+fmt(dej)+' déjà noté avant':''),'Continuer avec cet écart','Recompter'))return;
+  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,premier_comptage:_relP?_relP.v:null,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;_relS='';_relP=null;$('undo')._t=0;
   await dPut('sessions',s);sess=s;$('ov-relais').classList.remove('on');rCai();
   if(t)await demander('Pour '+n,esc(t),'','Compris');
   if(!await demander('Bonjour '+n+' !','Première fois à la caisse ?','Voir les 4 étapes','Non, je connais',true)){toast('Caisse passée à '+n);return;}
@@ -2705,7 +2762,8 @@ async function courseIntrouvable(id){
   const t=TRF.liste.find(x=>x.id===id);if(!t)return;
   const lignes=(await dAll('ventes')).filter(v=>v.groupe===t.groupe&&v.produit_id===t.produit_id&&v.a_chercher);
   const mt=lignes.filter(v=>v.mode_paiement!=='Offert').reduce((s,v)=>s+(v.ca_ligne||0),0);
-  if(!confirm('Article introuvable en '+nomPt(t.de)+' : '+t.qte+' × '+t.nom+'.\n\nIl sera retiré de la vente.'+(mt>0?'\nRembourse '+fmt(mt)+' au client (espèces, ou annulation sur le terminal CB).':'')+'\n\nToucher OK pour confirmer.'))return;
+  const cbC=lignes.some(v=>v.mode_paiement==='CB');
+  if(!confirm('Article introuvable en '+nomPt(t.de)+' : '+t.qte+' × '+t.nom+'.\n\nIl sera retiré de la vente.'+(mt>0?(cbC?'\nPayé par CB : annule '+fmt(mt)+' SUR LE TERMINAL, jamais en espèces. Impossible ? Touche Annuler et appelle le responsable.':'\nPayé en espèces : rends '+fmt(mt)+' au client.'):'')+'\n\nToucher OK pour confirmer.'))return;
   for(const v of lignes)await dDel('ventes',v.id);
   t.statut='introuvable';t.remis_ts=new Date().toISOString();await dPut('config',TRF);
   if(sess&&lignes.length&&lignes[0].session_id===sess.id){
@@ -2715,7 +2773,7 @@ async function courseIntrouvable(id){
     rBand();rGrid();
   }
   rListeCourses();rCourses();if($('ov-cloture').classList.contains('on'))await ouvrirCloture();
-  toast(mt>0?'Retiré de la vente : rembourse '+fmt(mt)+' au client':'Retiré de la vente',5000);
+  toast(mt>0?'Retiré de la vente : '+fmt(mt)+(cbC?' à annuler sur le terminal CB':' à rendre en espèces'):'Retiré de la vente',5000);
 }
 function rCloCourses(){
   const el=$('cloCourses'),n=TRF.liste.filter(t=>t.statut==='a_livrer').length;
