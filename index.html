@@ -1940,20 +1940,31 @@ async function droitDemi(){
   if(!billet||!pendV||!pendV.items.some(i=>/charpe/i.test(i.nom)))return null;
   const r=await chercherRetrait(billet.barcode);return r?(r.items||[]).find(it=>/^DEMI\|/.test(it.cle||''))||null:null;
 }
-async function offrir(motif){if(!pendV)return;
-  if(!retraitsIci()&&estDemi(billet)&&pendV.items.some(i=>/charpe/i.test(i.nom))){$('ov-offert').classList.remove('on');pendV=null;await demander('Écharpe du demi-abonnement','Elle se retire en boutique GP, sur scan de sa carte. Une seule par personne.','','Compris');return;}
-  if(pendV.items.some(i=>/charpe/i.test(i.nom))&&!billet){
-    const m=motif;$('ov-offert').classList.remove('on');
-    if(await demander('Écharpe offerte : est-ce un demi-abonné ?','Si oui, elle ne passe pas par « Offert » : scanne sa carte.','Oui, scanner sa carte','Non, autre raison',true)){pendV=null;ouvrirScanner();return;}
-    if(!pendV)return;pendV.motif=m;enregistrerVente();return;}
-  const dr=await droitDemi();
-  if(!dr&&pendV&&estDemi(billet)&&pendV.items.some(i=>/charpe/i.test(i.nom))){$('ov-offert').classList.remove('on');pendV=null;
-    await demander('Impossible de vérifier','La fiche de ce demi-abonné n\'est pas sur la tablette : il a peut-être déjà eu son écharpe.<br>Responsable : wifi, « Mise à jour », puis rescanne.','','Compris');return;}
-  if(dr){$('ov-offert').classList.remove('on');pendV=null;
-    if(dr.q-dr.qr>0){if(await demander('Écharpe du demi-abonnement','Elle se remet par « Retrait web payé », pas par « Offert ». Elle sort du stock une seule fois.','Le faire maintenant','Fermer',true)){const c=billet;viderPan();ouvrirRetrait(await chercherRetrait(c.barcode),false);}}
-    else await demander('Écharpe déjà remise','Ce demi-abonné a déjà eu la sienne'+(dr.remis_le?' le '+retHeure(dr.remis_le):'')+'.','','Compris');
-    return;}
-  if(!pendV)return;pendV.motif=motif;$('ov-offert').classList.remove('on');enregistrerVente();}
+const echPan=()=>Object.keys(pan).find(k=>/charpe/i.test(pan[k].nom));
+function enleverEcharpe(){   // une seule, le reste du panier et le billet restent
+  const k=echPan();if(!k)return;const i=pan[k];
+  if(!i.src){const p=prods.find(x=>x.id===i.id);if(p)p.ss=(stockOf(p)||0)+1;}
+  if(--i.qty<=0)delete pan[k];rPan();rGrid();
+}
+async function offrir(motif){
+  if(!pendV)return;const ferme=()=>$('ov-offert').classList.remove('on');
+  if(pendV.items.some(i=>/charpe/i.test(i.nom))){
+    const impossible=()=>demander('Impossible de vérifier','La fiche de ce demi-abonné n\'est pas sur la tablette : il a peut-être déjà eu son écharpe.<br>Responsable : wifi, « Mise à jour », puis rescanne.','','Compris');
+    if(!retraitsIci()&&estDemi(billet)){ferme();pendV=null;await demander('Écharpe du demi-abonnement','Elle se retire en boutique GP, sur scan de sa carte. Une seule par personne.','','Compris');return;}
+    const v=pendV,dr=await droitDemi();if(pendV!==v)return;
+    if(dr){ferme();pendV=null;
+      if(dr.q-dr.qr>0){if(await demander('Écharpe du demi-abonnement','Elle se remet par « Retrait web payé », pas par « Offert ». Elle sort du stock une seule fois.','Le faire maintenant','Fermer',true)){const c=billet;enleverEcharpe();ouvrirRetrait(await chercherRetrait(c.barcode),false);}}
+      else await demander('Écharpe déjà remise','Ce demi-abonné a déjà eu la sienne'+(dr.remis_le?' le '+retHeure(dr.remis_le):'')+'.','','Compris');
+      return;}
+    if(estDemi(billet)){ferme();pendV=null;await impossible();return;}
+    if(!billet||billet.nonVerifie){ferme();
+      if(await demander('Écharpe offerte : est-ce un demi-abonné ?','Si oui, elle ne passe pas par « Offert » : scanne sa carte.',billet?'Oui':'Oui, scanner sa carte','Non, autre raison',true)){
+        pendV=null;if(billet){await impossible();return;}
+        enleverEcharpe();toast('Écharpe enlevée du panier : elle se remet après le scan',3500);ouvrirScanner();return;}
+      if(!pendV)return;}
+  }
+  pendV.motif=motif;ferme();enregistrerVente();
+}
 function ouvrirEsp(){
   const items=Object.values(pan);if(!items.length){toast('Panier vide');return;}
   const tot=items.reduce((s,i)=>s+i.prix_vente*i.qty,0);
@@ -2041,10 +2052,12 @@ function showUndo(grp){
 }
 // Question claire avant un geste sur l'argent ; renvoie true si on confirme
 let _dem=null,_demA=false;
+let _demTo=0;
 function demander(titre,txt,oui,non,doux){
   $('demO').className='btn btn-big w100 '+(doux?'btn-p':'btn-err');$('demN').className='btn btn-big w100 '+(doux?'btn-s':'btn-p');
   if(_dem)demRep(false);
   $('demT').textContent=titre;$('demX').innerHTML=txt;$('demO').textContent=oui;$('demN').textContent=non;$('demO').style.display=oui?'':'none';$('ov-dem').classList.add('on');
+  ['demO','demN'].forEach(k=>{$(k).disabled=true;});clearTimeout(_demTo);_demTo=setTimeout(()=>['demO','demN'].forEach(k=>{$(k).disabled=false;}),700);   // le 2e toucher d'un double toucher ne répond pas à la question
   return new Promise(ok=>{_dem=ok;});
 }
 function demRep(v){_gel=Date.now()+800;$('ov-dem').classList.remove('on');const f=_dem;_dem=null;_demA=false;if(f)f(v);}
@@ -2359,10 +2372,11 @@ window.addEventListener('online',()=>pilEnvoyer());
 setInterval(()=>pilEnvoyer(),60000);
 
 // ── SCANNER BILLET (QR Tickie) : lecteur natif, sinon jsQR ; liste locale hors ligne ──
-let _scanStream=null,_scanIv=null,_detector=null,billetLu=null;
+let _scanStream=null,_scanIv=null,_detector=null,billetLu=null,_scanN=0;
 function chargerJsQR(){return new Promise((ok,ko)=>{if(window.jsQR)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';s.onload=ok;s.onerror=()=>ko(new Error('lecteur QR indisponible'));document.head.appendChild(s);});}
 function setScanStatus(t){$('scan-status').textContent=t;}
 async function ouvrirScanner(){
+  _scanN++;billetLu=null;   // une lecture en retard (client précédent) ne se relie jamais à la vente suivante
   $('scan-result').style.display='none';$('scan-zone').style.display='';$('scan-manual').value='';
   _retCour=null;$('scan-ret').innerHTML='';
   $('scan-title').textContent=_modeRetrait?'🎁 Retrait commande web : scanner le billet':'🎫 Scanner le billet du client';
@@ -2392,19 +2406,20 @@ function autoRelier(enDirect){
   Promise.resolve(enDirect).catch(()=>null).then(r=>{if(r)return;setTimeout(()=>{if(billetLu===b&&!_retCour&&$('ov-scan').classList.contains('on'))utiliserBillet();},900);});
 }
 async function chercherBillet(barcode){
-  _retCour=await chercherRetrait(barcode);
+  const n0=_scanN,perime=()=>n0!==_scanN;
+  const rL=await chercherRetrait(barcode);if(perime())return;_retCour=rL;
   // 08/12/2026 : absent de la liste chargée → le CRM cherche dans Tickie. En mode « Retrait commande web »
   // on attend la réponse ; sinon la vente continue et le bandeau s'affiche dès que le CRM a répondu.
   let enDirect=null;
   if(!_retCour&&retraitsEnDirectPossible(barcode)){
-    if(_modeRetrait){setScanStatus('⏳ Recherche d\'une commande payée en ligne…');_retCour=await chercherRetraitEnDirect(barcode);}
+    if(_modeRetrait){setScanStatus('⏳ Recherche d\'une commande payée en ligne…');const rD=await chercherRetraitEnDirect(barcode);if(perime())return;_retCour=rD;}
     else enDirect=chercherRetraitEnDirect(barcode);
   }
   if(_modeRetrait&&_retCour){const r=_retCour;fermerScanner();ouvrirRetrait(r,false);return;}
-  if(enDirect)enDirect.then(r=>{if(r&&!_retCour&&$('scan-ret')){_retCour=r;$('scan-ret').innerHTML=htmlBandeauRetrait();if(navigator.vibrate)navigator.vibrate([60,60,60]);}}).catch(()=>{});
-  const bn=await chercherBenevole(barcode);
+  if(enDirect)enDirect.then(r=>{if(r&&!perime()&&!_retCour&&$('scan-ret')){_retCour=r;$('scan-ret').innerHTML=htmlBandeauRetrait();if(navigator.vibrate)navigator.vibrate([60,60,60]);}}).catch(()=>{});
+  const bn=await chercherBenevole(barcode);if(perime())return;
   if(bn){_retCour=null;afficherBenevole(bn);return;}
-  const ab=await chercherAbonne(barcode);
+  const ab=await chercherAbonne(barcode);if(perime())return;
   if(ab){afficherBillet({valide:true,abo:true,prenom:ab[0],formule:ab[1],tarif:ab[1]||'Abonnement'},barcode);autoRelier(enDirect);return;}
   const local=(PIL.billets||{})[barcode];
   if(local){afficherBillet({ticket_id:local[0],tarif:local[1],valide:true},barcode);autoRelier(enDirect);return;}
@@ -2416,9 +2431,11 @@ async function chercherBillet(barcode){
       if(r.status===404)throw Object.assign(new Error('billet introuvable dans Tickie'),{definitif:true});
       if(!r.ok)throw new Error('erreur '+r.status);
       t=await r.json();}finally{clearTimeout(to);}
+    if(perime())return;
     if(t.error)throw Object.assign(new Error(t.error),{definitif:true});
     afficherBillet(t,barcode);autoRelier(enDirect);
   }catch(e){
+    if(perime())return;
     if(e.definitif)afficherBillet({valide:false,tarif:e.message},barcode);
     else afficherNonVerifie(barcode,'Pas de réseau : vends sans remise.');
   }
@@ -2453,7 +2470,7 @@ function utiliserBillet(){
   toast(billet.ben?'🤝 Bénévole : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':billet.abo?'⭐ Abonné : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':tauxRemise(billet)>0?'🎫 Billet relié : remise −'+Math.round(tauxRemise(billet)*100)+' % appliquée':'🎫 Billet relié à la vente en cours');
 }
 function relancerScan(){arreterCamera();ouvrirScanner();}
-function fermerScanner(){arreterCamera();$('ov-scan').classList.remove('on');_modeRetrait=false;}
+function fermerScanner(){_scanN++;billetLu=null;arreterCamera();$('ov-scan').classList.remove('on');_modeRetrait=false;}
 function retirerBillet(){billet=null;rPan();rPayScan();majPaiementEnCours();}
 
 // ── RETRAITS WEB : articles payés en ligne avec le billet, remis au stand (CRM V3.5, 17_RETRAITS) ──
@@ -2658,6 +2675,7 @@ async function validerRetrait(){
       Object.keys(par).forEach(ref=>nouv.push(Object.assign({id:'R'+(CFG.boutique_id||'')+'-'+uid(),cle:it.cle,produit:it.produit,quantite:par[ref],ref,taille:(o.find(x=>x.ref===ref)||{}).taille||''},base)));}
     else nouv.push(Object.assign({id:'R'+(CFG.boutique_id||'')+'-'+uid(),cle:it.cle,produit:it.produit,quantite:n,ref:'',taille:''},base));});
   if(!nouv.length)return;
+  const demiEch=nouv.some(x=>/^DEMI\|/.test(x.cle))&&!!sess&&!!echPan();
   RET.attente=(RET.attente||[]).concat(nouv);retIndexer();
   // Stock local des maillots remis (le CRM fait de même à la réception)
   for(const rm of nouv){const p=rm.ref?prods.find(x=>refOf(x)===rm.ref):/charpe/i.test(rm.produit)?prods.find(x=>refOf(x)==='ECH-TU'):null;if(!p)continue;
@@ -2668,6 +2686,7 @@ async function validerRetrait(){
   fermerRetrait();if(sess)rGrid();rRetSyn();
   toast('✓ Remise enregistrée — rien à encaisser',3500);
   envoyerRemises(true);
+  if(demiEch&&await demander('Une écharpe est encore au panier','Elle serait payée en plus de celle offerte.','C\'est la même : l\'enlever','Il en achète une autre',true))enleverEcharpe();
 }
 
 // ── TRANSFERTS ENTRE BOUTIQUES (courses du volant, réassort) ──
