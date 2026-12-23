@@ -24,16 +24,17 @@ function fi_calculer_(D, e, tva) {
   D.journal.forEach(j => {
     if (/add-on/i.test(j.type)) return;
     const k = j.match || 'Hors match';
-    const o = m[k] = m[k] || { match: k, d: j.d, gp: 0, vip: 0, autre: 0, caCout: 0, cout: 0, caSans: 0 };
+    const o = m[k] = m[k] || { match: k, d: j.d, gp: 0, vip: 0, autre: 0, caCout: 0, cout: 0, caSans: 0, cb: 0, esp: 0, div: 0 };
     if (j.d && (!o.d || j.d > o.d)) o.d = j.d;
     if (/offert/i.test(j.type)) return;
     const ca = num(j.ca);
     o[j.boutique === 'GP' ? 'gp' : (j.boutique === 'VIP' ? 'vip' : 'autre')] += ca;
     if (cout[j.ref] > 0) { o.caCout += ca / (1 + tva); o.cout += num(j.q) * cout[j.ref]; } else o.caSans += ca;
+    if (/^cb|carte/i.test(j.paiement)) o.cb += ca; else if (/esp/i.test(j.paiement)) o.esp += ca; else o.div += ca;
     if (/confirmer/i.test(j.paiement)) { aConfirmer.n++; aConfirmer.ca += ca; }
   });
   const ligne = o => ({ match: o.match, d: o.d, gp: r2(o.gp), vip: r2(o.vip), autre: r2(o.autre), total: r2(o.gp + o.vip + o.autre), cout: r2(o.cout),
-    marge: o.caCout - o.cout, taux: o.caCout ? (o.caCout - o.cout) / o.caCout : '', caSans: r2(o.caSans), caCout: o.caCout });
+    marge: o.caCout - o.cout, taux: o.caCout ? (o.caCout - o.cout) / o.caCout : '', caSans: r2(o.caSans), caCout: o.caCout, cb: r2(o.cb), esp: r2(o.esp), div: r2(o.div) });
   const tous = Object.keys(m).map(k => ligne(m[k]));
   const matchs = tous.filter(x => x.match !== 'Hors match').sort((a, b) => (b.d || 0) - (a.d || 0));
   const hors = tous.filter(x => x.match === 'Hors match');
@@ -92,18 +93,19 @@ function fi_calculer_(D, e, tva) {
     if (d && d < FB.DEBUT_SAISON) return;
     if (t === 'AJUSTEMENT_INVENTAIRE') {
       const c = String(x.commentaire || ''), k = /stock de test/i.test(c) ? 'Stock de test retiré' : /saison 2025-2026|ancienne saison/i.test(c) ? 'Stock de la saison 2025-2026 retiré'
-        : /reclass/i.test(c) ? 'Maillots reclassés en « partenaire »' : /création/i.test(c) ? 'Création d\'articles au catalogue' : 'Écarts trouvés en comptant';
+        : /reclass/i.test(c) ? 'Maillots reclassés en « partenaire »' : /création/i.test(c) ? 'Création d\'articles au catalogue' : num(x.quantite) > 0 ? 'Pièces trouvées en plus en comptant' : 'Pièces manquantes en comptant';
       const o = ajust[k] = ajust[k] || { motif: k, q: 0, v: 0 }; o.q += num(x.quantite); o.v += num(x.valeur); return;
     }
     const o = { d: d, article: fi_nom_(x.produit), q: Math.abs(num(x.quantite)), v: Math.abs(num(x.valeur)), motif: String(x.type_dotation || (t === 'OFFERT_CAISSE' ? 'Offert en caisse' : '')), qui: String(x.beneficiaire || ''), bon: String(x.numero_bon || ''), tva: String(x.alerte_tva || ''),
       ttc: Math.abs(num(x.valeur_TTC)) || Math.abs(num(x.valeur)) * (1 + tva), compte: String(x.compte_pennylane || '').replace(/\.0$/, '') };
+    if (t === 'RETRAIT_ADDON' && /demi-abonnement/i.test(o.motif)) { sorties.offert.push(o); return; }   // écharpe offerte : un cadeau, pas une vente Tickie
     if (/^(DOTATION|DEMARQUE)$/.test(t) && !o.v) sansValeur.push(o);
     if (t === 'DOTATION' || t === 'OFFERT_CAISSE') sorties.offert.push(o); else if (t === 'DEMARQUE') sorties.perdu.push(o);
   });
   let addonsCout = 0, addonsQ = 0;
-  (D.mvts || []).forEach(x => { const d = fb_date_(x.horodatage); if (/^RETRAIT_ADDON/.test(String(x.type || '')) && !(d && d < FB.DEBUT_SAISON)) { addonsCout -= num(x.valeur); addonsQ -= num(x.quantite); } });
+  (D.mvts || []).forEach(x => { const d = fb_date_(x.horodatage); if (/^RETRAIT_ADDON/.test(String(x.type || '')) && !/demi-abonnement/i.test(String(x.type_dotation || '')) && !(d && d < FB.DEBUT_SAISON)) { addonsCout -= num(x.valeur); addonsQ -= num(x.quantite); } });
   return { addonsCout: r2(addonsCout), addonsQ: addonsQ, matchs: matchs, hors: hors, somme: somme, stock: stock, factures: factures, cdeSans: cdeSans, clotures: e.clotures, sorties: sorties,
-           ajust: Object.keys(ajust).map(k => ajust[k]), sansValeur: sansValeur, absentes: absentes, nonSorties: nonSorties, aConfirmer: { n: aConfirmer.n, ca: r2(aConfirmer.ca) }, addons: num(D.addonsRemis), site: D.site || { ca: 0, q: 0 } };
+           ajust: Object.keys(ajust).map(k => ajust[k]), sansValeur: sansValeur, absentes: absentes, nonSorties: nonSorties, aConfirmer: { n: aConfirmer.n, ca: r2(aConfirmer.ca) }, addons: Math.max(0, num(D.addonsRemis) - sorties.offert.filter(o => /demi-abonnement/i.test(o.motif)).reduce((s, o) => s + o.q, 0)), site: D.site || { ca: 0, q: 0 } };
 }
 
 /** Même nom d'article que dans les autres onglets (« Maillot Bleu Ciel - XL » → « Maillot Libéro Ciel - XL »). */
@@ -147,11 +149,11 @@ function fi_construire_(ss, D) {
   tete(['Quoi', 'Combien', 'Où']);
   const reg = (a, b, f, c) => mets([a, b, c], { bg: '#fde2e1', m: { 1: f } });
   F.clotures.filter(c => FB_A_REGLER_.test(c.etat)).forEach(c => reg((c.ecart === '' ? 'Caisse pas comptée' : 'Écart de caisse') + ' : ' + c.match.replace(/^Spacer's vs /, '').replace(/ – .*/, '') + ', ' + c.boutique + ', ' + c.type, c.ecart === '' ? c.tablette : c.ecart, eur, 'Onglet ' + FB.T.APR + ' : choisis ce match en B4, écris le total du ticket, le motif en B5, puis valide'));
-  const court = m => m.replace(/^Spacer's vs /, '').replace(/ – .*/, ''), jamais = [];   // boutique par boutique, ventes des tablettes seulement
-  (D.matchs || []).forEach(m => ['GP', 'VIP'].forEach(b => { if (m.match !== 'Hors match' && m[b] && m[b].ca > 0 && !F.clotures.some(c => c.match === m.match && c.boutique === b)) jamais.push({ nom: court(m.match) + ' ' + b, ca: m[b].ca }); }));
+  const court = m => m.replace(/^Spacer's vs /, '').replace(/ – .*/, ''), jamais = [];   // boutique par boutique, toutes les ventes : tablettes et notées à la main
+  F.matchs.forEach(m => [['GP', m.gp], ['VIP', m.vip]].forEach(([b, ca]) => { if (ca > 0 && !F.clotures.some(c => c.match === m.match && c.boutique === b)) jamais.push({ nom: court(m.match) + ' ' + b, ca: ca }); }));
   if (jamais.length) reg('Caisse jamais comptée : ' + jamais.map(x => x.nom).join(', '), Math.round(jamais.reduce((s, x) => s + x.ca, 0) * 100) / 100, eur, 'Comparer aux tickets CB ou au relevé bancaire, puis onglet ' + FB.T.APR);
-  Object.keys(F.nonSorties).forEach(k => reg('Ventes pas sorties du stock : ' + k.replace(/^Spacer's vs /, ''), F.nonSorties[k], ent, 'Refaire « Synchroniser tout » ; si la ligne reste, prévenir Clément'));
-  if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer »', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel');
+  Object.keys(F.nonSorties).forEach(k => reg('Ventes pas sorties du stock : ' + k.replace(/^Spacer's vs /, ''), F.nonSorties[k], ent, 'Refaire « Envoyer toutes les ventes » ; si la ligne reste, prévenir Clément'));
+  if (F.aConfirmer.n) reg(F.aConfirmer.n + ' ventes dont le paiement est « À confirmer » (déjà dans la ligne « jamais comptée »)', F.aConfirmer.ca, eur, 'Demander à Élise le mode de paiement réel');
   if (sansPrix) reg('Pièces en stock sans prix d\'achat', sansPrix, ent, 'Prix sur la facture du fournisseur');
   if (sansAchat) reg('Valeur de stock sans achat enregistré', sansAchat, eur, 'Factures à retrouver');
   F.factures.filter(f => /^⚠/.test(f.etat)).forEach(f => reg('Facture ' + f.n, f.ht, eur, f.etat.replace(/^⚠ /, '')));
@@ -172,6 +174,14 @@ function fi_construire_(ss, D) {
   lm(tt('Total saison, hors site', tout), '', { bg: '#dcebfa', g: 'bold' });
   aide('« Autre » = vente facturée, hors caisse. La marge ne compte que les articles dont le prix d\'achat est connu. ' + F.addons + ' articles payés avec le billet et remis : encaissés par Tickie, pas ici. ' + F.addonsQ + ' sont sortis du stock : coût ' + fb_eur_(F.addonsCout) + ' HT, hors marge.');
   if (F.site.ca) aide('Ventes du site internet, à part : ' + fb_eur_(F.site.ca) + ' TTC (' + F.site.q + ' articles). Elles ne passent ni par le stock ni par la caisse.');
+
+  titre('1 bis. ENCAISSEMENTS ET TVA PAR MATCH');
+  tete(['Match', 'CB', 'Espèces', 'Autre ou à confirmer', 'Total TTC', 'TVA collectée', 'Total HT']);
+  const fe = [txt, eur, eur, eur, eur, eur, eur], ht = v => Math.round(v / (1 + SB.TVA) * 100) / 100;
+  const le = (nom, A, o) => { const t = S(A, 'total'); mets([nom, S(A, 'cb'), S(A, 'esp'), S(A, 'div') || '', t, Math.round((t - ht(t)) * 100) / 100, ht(t)], Object.assign({ f: fe }, o)); };
+  F.matchs.forEach(x => le(x.match.replace(/ – .*/, ''), [x])); F.hors.forEach(x => le('Hors match', [x]));
+  le('Total saison, hors site', tout, { bg: '#dcebfa', g: 'bold' });
+  aide('CB à comparer au relevé bancaire. « Autre » = facture client ou paiement à confirmer. TVA à ' + Math.round(SB.TVA * 100) + ' %.');
 
   titre('2. VALEUR DU STOCK (prix d\'achat HT)');
   tete(['Famille', 'Dépôt', 'GP', 'VIP', 'Pièces', 'Valeur HT', 'Sans prix (pièces)', 'Sans achat enregistré (HT)']);

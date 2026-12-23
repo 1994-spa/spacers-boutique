@@ -20,8 +20,8 @@
  *   - Cases GRISES : écrites par ce script depuis le CRM (toutes les 10 min et
  *     après chaque validation). Jamais saisies à la main.
  *   - Les tablettes prennent le stock du CRM à « Mettre à jour le catalogue » (puis
- *     « Charger le match ») et renvoient les ventes à « Synchroniser tout ».
- *     Aucun comptage pendant un match : après le match, « Synchroniser tout » sur
+ *     « Charger le match ») et renvoient les ventes à « Envoyer toutes les ventes ».
+ *     Aucun comptage pendant un match : après le match, « Envoyer toutes les ventes » sur
  *     les deux tablettes AVANT de compter.
  *
  *  Dépendances (même projet Apps Script, fichiers existants inchangés) :
@@ -95,7 +95,7 @@ const FB = {
   ORDRE_TAILLES: ['116', '128', '140', '152', '164', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', 'TU', ''],
   SORTIES_MATCH: ['VENTE_COMPTOIR', 'OFFERT_CAISSE'],
   JAUNE: '#fff2cc', GRIS: '#eef1f5', NUIT: '#0b1f3a', BLEU: '#1f5fbf', ROUGE: '#b3261e', VERT: '#15803d',
-  NOTICE_VERSION: 'fb-notice-v8',
+  NOTICE_VERSION: 'fb-notice-v9',
   MEMO_FOND: '#fff8e1', MEMO_BORD: '#e0b84d', MEMO_PX_LIGNE: 18
 };
 
@@ -116,19 +116,18 @@ const FB_MEMOS = {
     'RÉSULTAT : ✅ = enregistré, case vidée · ❌ = rien enregistré : lis le message, corrige, recoche « Valider ».'
   ],
   'COMPTAGE': [
-    'AVANT : « Synchroniser tout » sur les 2 tablettes. Pas de texte rouge en ligne 6. Jamais pendant un match.',
-    'COMPTER : étape 1, sans rien déplacer. Prénom en B4, puis les 3 colonnes « Compté ». Écris 0 si aucun.',
-    'CASE VIDE : pas compté, l\'ancien chiffre reste. Coche « ✅ Valider » (Q4, à droite) et attends les ✅ (1 à 2 minutes).',
-    'REMPLIR : étape 2. Pièces prises au dépôt dans « Pièces à AJOUTER en GP » ou « en VIP », puis coche (Q4).',
-    'AIDE : la case L4 propose le réassort. Coche-la AVANT d\'écrire : elle remplace ce qui est saisi.',
+    'AVANT : « Envoyer toutes les ventes » sur les 2 tablettes. Pas de texte rouge en ligne 6. Jamais pendant un match.',
+    'COMPTER : étape 1, sans rien déplacer. Prénom en B4, puis les 3 colonnes « Compté ». 0 = plus rien, vide = pas compté.',
+    'VALIDER : coche « ✅ Valider » tout à droite (Q4) et attends les ✅ (1 à 2 minutes).',
+    'REMPLIR : coche L4, le réassort se propose dans « Pièces à AJOUTER en GP » et « VIP ». Corrige, puis coche Q4.',
     'APRÈS : sur chaque tablette, en wifi, « Mettre à jour le catalogue ».',
     'TÉMOIN : inventaire complet = compter à deux. Casse ou cadeau : note-le d\'abord dans JOURNAL.'
   ],
   '3_JOURNAL_VENTES': [
     'BUT : voir chaque vente des tablettes (GP, VIP, hors match).',
     'LIGNES BLEUES : article payé avec le billet (add-on), remis au stand GP.',
-    'RIEN À SAISIR : mise à jour toute seule toutes les 10 min, après « Synchroniser tout » sur la tablette.',
-    'SI UNE VENTE MANQUE : « Synchroniser tout » pas fait, ou vente pas saisie en caisse → prévenir Clément.',
+    'RIEN À SAISIR : mise à jour toute seule toutes les 10 min, après « Envoyer toutes les ventes » sur la tablette.',
+    'SI UNE VENTE MANQUE : « Envoyer toutes les ventes » pas fait, ou vente pas saisie en caisse → prévenir Clément.',
     'À SAVOIR : ventes en ligne absentes d\'ici · ligne rose ⚠ = article absent du catalogue → prévenir Clément.',
     'HORS TABLETTE : ventes notées à la main (journal papier VIP) ; dans le CA, pas dans le contrôle de caisse.'
   ],
@@ -142,13 +141,11 @@ const FB_MEMOS = {
     'HORS MATCH : ventes sans match (ex. écharpes Groupama). Total des « CA total » = CA saison du journal.'
   ],
   'CAISSE': [
-    'BUT : voir si la caisse de chaque boutique est juste. Vérifie d\'abord le nom du match en B4.',
-    'LE SOIR DU MATCH : on compte à la clôture, sur la tablette. Le résultat arrive tout seul en bas (ligne 14).',
-    'JUSTE EN BAS : rien à écrire ici.',
-    'ÉCART : cherche pourquoi, puis réécris le total compté et le motif en B5. Un seul écart à la fois, puis coche H4.',
+    'LIRE : le nom du match en B4, puis la ligne 7. Elle dit s\'il y a quelque chose à faire.',
+    'LE SOIR DU MATCH : on compte sur la tablette. Le résultat arrive tout seul en bas, ligne 13.',
+    'ÉCART : cherche pourquoi. Réécris le total compté, puis le motif en B5, et coche H4. Un seul écart à la fois.',
     'PAS COMPTÉ : prénom en E4, total du ticket CB, espèces SANS les 30 € du fond, puis coche H4.',
-    'TERMINAL CB : l\'étiquette finit par 8544-001 = GP, par 8543-001 = VIP.',
-    'TOLÉRANCE : 0 €. Pour refaire un contrôle : écris « Correction : motif » en B5.'
+    'TERMINAL CB : l\'étiquette finit par 8544-001 = GP, par 8543-001 = VIP.'
   ]
 };
 
@@ -531,7 +528,7 @@ function fb_validerCaisse_(sh) {
     const j = mD.d.getFullYear() + '-' + (mD.d.getMonth() + 1) + '-' + mD.d.getDate();
     const manque = ['GP', 'VIP'].filter(b => (D.nonSyncJours || {})[j + '|' + b] > 0);
     if (manque.length) throw new Error('Ventes du ' + sb_fmt_(mD.d, 'dd/MM') + ' pas encore synchronisées (' + manque.map(b => D.nonSyncJours[j + '|' + b] + ' article(s) ' + b).join(', ') +
-      ') : « Synchroniser tout » sur la tablette ' + manque.join(' et ') + ', attendre la mise à jour (10 min) puis recocher.');
+      ') : « Envoyer toutes les ventes » sur la tablette ' + manque.join(' et ') + ', attendre la mise à jour (10 min) puis recocher.');
   }
   const shC = sb_ongletOuCree_(FB.CONTROLES, FB.ENTETES_CONTROLES);
   const cC = sb_assurerColonnes_(shC, FB.ENTETES_CONTROLES);
@@ -732,11 +729,11 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     if (String(m.type).trim() !== 'RETRAIT_ADDON') return;
     const d = date(m.horodatage) || dateMatch(m.match);
     if (d && d < debut) return;
-    const x = parRef[String(m.ref_boutique || '').trim()];
+    const x = parRef[String(m.ref_boutique || '').trim()], demi = /demi-abonnement/i.test(String(m.type_dotation || ''));
     journal.push({
       d: d, match: String(m.match || '').trim(), boutique: m.point === 'B2' ? 'VIP' : 'GP', type: 'Retrait add-on',
       ref: String(m.ref_boutique || ''), article: x ? fb_nom_(x.modele || x.produit) : String(m.produit || ''), taille: x ? fb_taille_(x.taille) : '',
-      q: -num(m.quantite), pu: '', ca: '', paiement: 'payé en ligne', remise: '', remarque: String(m.commentaire || '')
+      q: -num(m.quantite), pu: '', ca: '', paiement: demi ? 'offert' : 'payé en ligne', remise: '', demi: demi, remarque: demi ? 'écharpe offerte, demi-abonné' : String(m.commentaire || '')
     });
   });
   journal.sort((a, b) => b.d - a.d);
@@ -765,13 +762,18 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     const o = net[ref] = net[ref] || { B1: 0, B2: 0 };
     o[pt] += num(m.quantite);
   });
+  // 23/12/2026 : boutique vide alors que l'article s'y est vendu cette saison et qu'il en reste au dépôt → au moins 1, même s'il ne s'est pas vendu au dernier match
+  const dejaVendu = {};
+  journal.forEach(j => { if (j.ref && (j.boutique === 'GP' || j.boutique === 'VIP')) dejaVendu[j.ref + '|' + j.boutique] = 1; });
   const reassort = {};
   produits.forEach(x => {
     const n = net[x.ref] || { B1: 0, B2: 0 };
     const departGP = x.B1 - n.B1, departVIP = x.B2 - n.B2;
     const seuil = FB.VIP_SEULEMENT.test(x.ref) ? 0 : (Number(x.seuil) || 0);
-    const veutGP = Math.max(0, Math.max(departGP, (departGP > 0 || x.B1 > 0 || sortiesMatch[dernierMatch + '|' + x.ref]) ? seuil : 0) - x.B1);
-    const veutVIP = Math.max(0, departVIP - x.B2);
+    let veutGP = Math.max(0, Math.max(departGP, (departGP > 0 || x.B1 > 0 || sortiesMatch[dernierMatch + '|' + x.ref]) ? seuil : 0) - x.B1);
+    let veutVIP = Math.max(0, departVIP - x.B2);
+    if (!veutGP && x.B1 <= 0 && x.R > 0 && dejaVendu[x.ref + '|GP']) veutGP = 1;
+    if (!veutVIP && x.B2 <= 0 && x.R > (veutGP || 0) && dejaVendu[x.ref + '|VIP']) veutVIP = 1;
     if (!veutGP && !veutVIP) return;
     let dispo = Math.max(0, x.R);
     const gp = Math.min(veutGP, dispo); dispo -= gp;
@@ -788,6 +790,7 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
   (retraits || []).forEach(r => {
     const st = String(r.statut || '').trim();
     if (st !== 'À remettre' && st !== 'Partiel') return;
+    const demi = /^DEMI\|/.test(String(r.cle || ''));
     const reste = num(r.quantite) - num(r.qte_remise);
     if (reste <= 0) return;
     const brut = String(r.produit || '').replace(/\s*[-–—]\s*(XS|S|M|L|XL|XXL|2XL|3XL|\d{3})$/i, '').trim() || 'Article';
@@ -796,7 +799,7 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
     if (/[^\x00-\x7f]/.test(brut) && !/[^\x00-\x7f]/.test(o.nom)) o.nom = brut;   // garder l'orthographe accentuée
     o.q += reste;
     const de = date(r.date_evenement);
-    if (de && de < auj) o.passes += reste;
+    if (de && de < auj && !demi) o.passes += reste;   // demi-abonnés : valable toute la saison
   });
 
   // --- top ventes par article (modèle), saison et dernier match
@@ -832,7 +835,7 @@ function fb_calculer(produits, tousProduits, mvts, ventes, live, debut, retraits
   });
   const matchs = Object.keys(parMatch).map(k => parMatch[k]).sort((a, b) => b.d - a.d);
 
-  // --- ventes reçues en direct (21_LIGNES_LIVE) mais pas encore synchronisées (« Synchroniser tout » pas fait) :
+  // --- ventes reçues en direct (21_LIGNES_LIVE) mais pas encore synchronisées (« Envoyer toutes les ventes » pas fait) :
   //     comparaison des quantités par jour et par boutique, indépendante du format des identifiants.
   const jour = d => d ? d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() : '';
   const recu = {}, synchro = {};
@@ -1050,7 +1053,7 @@ function fb_refusNonSync_(D) {
   const ns = (D && D.nonSync) || {};
   if (!Object.keys(ns).some(b => ns[b] > 0)) return '';
   return 'Des ventes des tablettes ne sont pas encore arrivées (GP : ' + (ns.GP || 0) + ', VIP : ' + (ns.VIP || 0) + '). ' +
-         'Fais « Synchroniser tout » sur chaque tablette, attends que le bandeau rouge en A6 disparaisse (10 min max), ' +
+         'Fais « Envoyer toutes les ventes » sur chaque tablette, attends que le bandeau rouge en A6 disparaisse (10 min max), ' +
          'puis recoche Valider. Rien n\'a été enregistré.';
 }
 
@@ -1196,7 +1199,7 @@ function fb_construireApres_(ss, D) {
     sh.getRange('E4').setBackground(FB.JAUNE);
     sh.getRange('F4:G4').merge().setValue('✅ Valider le contrôle →').setFontWeight('bold').setHorizontalAlignment('right');
     sh.getRange('H4').insertCheckboxes().setBackground(FB.JAUNE);
-    sh.getRange('A5').setValue('Commentaire :').setFontWeight('bold').setHorizontalAlignment('right');
+    sh.getRange('A5').setValue('Motif de l\'écart :').setFontWeight('bold').setHorizontalAlignment('right');
     sh.getRange('B5:K5').merge().setBackground(FB.JAUNE);
     sh.getRange('A6').setValue('Prêt.').setFontStyle('italic');
     sh.getRange(8, 1, 1, FB.APR_COLS.length).setFontWeight('bold').setBackground(FB.NUIT).setFontColor('#ffffff').setWrap(true);
@@ -1206,6 +1209,7 @@ function fb_construireApres_(ss, D) {
   // 26/11 : libellés réécrits à chaque passage (un onglet existant prend les nouveaux libellés, rien n'est décalé)
   sh.getRange('A4').setValue('Match (liste) :');
   sh.getRange('D4').setValue('Ton prénom :');
+  sh.getRange('A5').setValue('Motif de l\'écart :');
   sh.getRange(8, 1, 1, FB.APR_COLS.length).setValues([FB.APR_COLS]);
   fb_memo_(sh, 11, FB_MEMOS[FB.T.APR]);   // A–K : tableau A–J et commentaire B5:K5
   const liste = D.matchs.map(m => m.match);
@@ -1252,6 +1256,23 @@ function fb_construireApres_(ss, D) {
     sh.getRange(15, 3, n, 3).setNumberFormat('#,##0.00 €');
     sh.getRange(15, 1, n, 7).setBackgrounds(cl.slice(0, n).map(c => new Array(7).fill(FB_A_REGLER_.test(c.etat) ? '#fde2e1' : '#e6f4ea')));
   }
+  // 23/12 : ce que les tablettes ont noté (fond d'ouverture, relais, recomptages, erreurs signalées)
+  const notes = fb_lireOnglet_(SpreadsheetApp.getActive(), '26c_NOTES_TABLETTE').filter(r => String(r.match || '').trim() === match)
+    .map(r => [String(r.boutique).trim() === 'B2' ? 'VIP' : 'GP', String(r.genre || ''), String(r.texte || '')]).sort((a, b) => (b[1] === 'À voir') - (a[1] === 'À voir'));
+  if (sh.getMaxRows() < 45) sh.insertRowsAfter(sh.getMaxRows(), 45 - sh.getMaxRows());
+  sh.getRange(27, 1, 18, 7).clearContent().setBackground(null).setFontWeight('normal');
+  if (notes.length) {
+    sh.getRange(27, 1).setValue('CE QUE LES TABLETTES ONT NOTÉ').setFontWeight('bold').setFontColor(FB.NUIT);
+    const nt = notes.slice(0, 16);
+    sh.getRange(28, 1, nt.length, 3).setValues(nt).setFontColor('#111111');
+    sh.getRange(28, 1, nt.length, 7).setBackgrounds(nt.map(l => new Array(7).fill(l[1] === 'À voir' ? '#fff8e1' : '#ffffff')));
+  }
+  // ligne 7 : une phrase, quoi faire
+  const mauvais = cl.filter(c => FB_A_REGLER_.test(c.etat)), avoir = notes.filter(l => l[1] === 'À voir').length;
+  const etat7 = !match ? '' : !cl.length ? '✏ Caisse pas comptée sur la tablette : remplis les cases jaunes.'
+    : mauvais.length ? '✏ À régler : ' + mauvais.map(c => c.boutique + ' ' + c.type + (c.ecart === '' ? ' pas compté' : ' ' + (c.ecart > 0 ? '+' : '') + fb_eur_(c.ecart))).join(' · ')
+    : '✅ Caisse juste ou expliquée : rien à écrire.' + (avoir ? ' Lis quand même ce que les tablettes ont noté, ligne 27.' : '');
+  sh.getRange('A7').setValue(etat7).setFontWeight('bold').setFontSize(11).setFontColor(/^✅/.test(etat7) ? '#15803d' : FB.ROUGE);
   // jaune seulement là où il reste quelque chose à écrire
   ['GP', 'VIP'].forEach((b, i) => { const k = cl.filter(c => c.boutique === b); sh.getRange(9 + i, 7, 1, 2).setBackground(k.length && !k.some(c => FB_A_REGLER_.test(c.etat)) ? FB.GRIS : FB.JAUNE); });
   fb_protegerAvertissement_(sh, 'fb_gris_caisse', sh.getRange(9, 1, 2, 6));
@@ -1329,9 +1350,10 @@ function fb_construireNotice_(ss) {
     ['✅ = enregistré.   ❌ = rien enregistré : lis, corrige, recoche.   ⏸ = attends 2 minutes, recoche.', 'E'],
     ['Une vente faite sur la tablette ne se note jamais ici : elle arrive toute seule.', 'E'],
     ['AVANT UN MATCH, en wifi, sur chaque tablette : « ↓ Mettre à jour le catalogue… », puis « 🎫 Charger le match (wifi) ».', 'A'],
-    ['PENDANT LE MATCH, article payé avec le billet : bouton « 🎁 Retrait commande web ». Ne le vends pas une 2e fois.', 'E'],
-    ['FIN DE MATCH, sur chaque tablette, le soir même : « 🏁 FIN », « 🏁 Clôturer ce match », total du ticket CB et argent du tiroir, « Confirmer la clôture », puis « ⇄ Synchroniser tout avec Sheets ».', 'A'],
-    ['AVANT de compter : « ⇄ Synchroniser tout avec Sheets » sur les 2 tablettes. Jamais de comptage pendant un match.', 'A'],
+    ['PENDANT LE MATCH, article payé avec le billet : bouton « 🎫 Retrait web payé ». Ne le vends pas une 2e fois.', 'E'],
+    ['DEMI-ABONNÉ : une écharpe offerte, en boutique GP. Scanne sa carte, touche « Articles à remettre ». Jamais par « Offert ».', 'E'],
+    ['FIN DE MATCH, sur chaque tablette, le soir même : « 🏁 FIN », « 🏁 Clôturer ce match », total du ticket CB et argent du tiroir, « Confirmer la clôture », puis « ⇄ Envoyer toutes les ventes ».', 'A'],
+    ['AVANT de compter : « ⇄ Envoyer toutes les ventes » sur les 2 tablettes. Jamais de comptage pendant un match.', 'A'],
     ['APRÈS avoir compté, sur chaque tablette : « ↓ Mettre à jour le catalogue… ».', 'A'],
     ['Pas d\'échange de taille ni de retour au stand pendant un match : la personne voit Élise.', 'E'],
     ['L\'ancien fichier « Inventaire 2026 2027 » est gardé, mais on n\'y compte plus la boutique.', 'E'],
@@ -1350,7 +1372,7 @@ function fb_construireNotice_(ss) {
   L.forEach((l, i) => {
     const t = st[l[1]];
     sh.getRange(i + 1, 1).setBackground(t[0]).setFontColor(t[1]).setFontSize(t[2]).setFontWeight(t[3] ? 'bold' : 'normal');
-    sh.setRowHeight(i + 1, t[4]);
+    sh.setRowHeight(i + 1, l[1] === 'T' ? t[4] : t[4] + 17 * (Math.ceil(l[0].length / (t[3] ? 100 : 112)) - 1));   // 23/12 : phrase longue = ligne plus haute
   });
   sh.getRange('A1').setNote('');
   sh.setHiddenGridlines(true);
@@ -1365,7 +1387,7 @@ function fb_alerteReassort_(D) {
   const dest = props.getProperty(FB.PROP_ALERTE);
   if (!dest || !/@/.test(dest) || !D) return;
   if (!D.dernierMatch || props.getProperty(FB.PROP_ALERTE_FAITE) === D.dernierMatch) return;
-  if (Object.keys(D.nonSync).length) return;      // une tablette n'a pas encore fait « Synchroniser tout » : on attend
+  if (Object.keys(D.nonSync).length) return;      // une tablette n'a pas encore fait « Envoyer toutes les ventes » : on attend
   const lignes = D.produits.filter(x => D.reassort[x.ref] && (D.reassort[x.ref].gp || D.reassort[x.ref].vip || D.reassort[x.ref].manque));
   const vides = D.produits.filter(x => x.B1 + x.B2 + x.R <= 0);
   let h = '<h2 style="color:#0b1f3a">Boutique — réassort après ' + D.dernierMatch + '</h2>';
@@ -1381,7 +1403,7 @@ function fb_alerteReassort_(D) {
     h += '</table>';
   } else h += '<p>Rien à réassortir.</p>';
   if (vides.length) h += '<p><b>En rupture totale :</b> ' + vides.map(x => (x.modele || x.produit) + ' ' + (x.taille || '')).join(', ') + '.</p>';
-  h += '<p>Avant tout : « Synchroniser tout » fait sur les deux tablettes.<br>Puis, dans le fichier boutique, onglet COMPTAGE : cocher « 📝 Proposer le réassort », vérifier, « ✅ Valider » (les pièces passent du dépôt aux boutiques).<br>Enfin, sur chaque tablette : « Mettre à jour le catalogue » puis « Charger le match ».</p>';
+  h += '<p>Avant tout : « Envoyer toutes les ventes » fait sur les deux tablettes.<br>Puis, dans le fichier boutique, onglet COMPTAGE : cocher « 📝 Proposer le réassort », vérifier, « ✅ Valider » (les pièces passent du dépôt aux boutiques).<br>Enfin, sur chaque tablette : « Mettre à jour le catalogue » puis « Charger le match ».</p>';
   try {
     MailApp.sendEmail({ to: dest, subject: '🔁 Boutique — réassort après ' + D.dernierMatch, htmlBody: h });
     props.setProperty(FB.PROP_ALERTE_FAITE, D.dernierMatch);
@@ -1518,7 +1540,7 @@ function fb_texteNonSync_(D) {
   const k = Object.keys(D.nonSync);
   if (!k.length) return '';
   return ' · ⚠ ventes pas encore synchronisées : ' + k.map(b => D.nonSync[b] + ' article(s) ' + b).join(', ') +
-         ' → « Synchroniser tout » sur la tablette ' + k.join(' et ');
+         ' → « Envoyer toutes les ventes » sur la tablette ' + k.join(' et ');
 }
 
 function fb_couleursAlertes_(sh, col, n) {

@@ -446,7 +446,7 @@ function retirerSaisieClasseur() {
     ['4. Sur chaque tablette, en wifi : Synchronisation → « 🎫 Charger le match ».', 'E'],
     ['', 'V'],
     ['APRÈS LE MATCH', 'S'],
-    ['1. Tablette : clôturer la caisse puis « Synchroniser tout ».', 'E'],
+    ['1. Tablette : clôturer la caisse puis « Envoyer toutes les ventes ».', 'E'],
     ['2. Page Gestion › « Bilan du match » : vérifier les ventes et les écarts, saisir le relevé TPE et les espèces (sans le fond de caisse de 30 €), Valider le contrôle.', 'E'],
     ['3. Un écart de stock ? Compter et corriger dans « Inventaire ».', 'E'],
     ['4. « Préparer le réassort » pour le match suivant.', 'E'],

@@ -33,9 +33,10 @@
 const CM = {
   VENTES: '01_VENTES', LIVE: '21_LIGNES_LIVE', TRF: '24_TRANSFERTS_LIVE', CAL: '04b_CALENDRIER',
   CONTROLES: '25_CONTROLES_CAISSE',
-  TPE: '26_VENTES_TPE', CLOT: '26b_CLOTURES_TABLETTE', RAPPORT: '27_CLOTURE_MATCH', TELE: '28_TELECOLLECTES',
+  TPE: '26_VENTES_TPE', CLOT: '26b_CLOTURES_TABLETTE', NOTES: '26c_NOTES_TABLETTE', RAPPORT: '27_CLOTURE_MATCH', TELE: '28_TELECOLLECTES',
   ENT_TPE: ['cle', 'horodatage', 'match', 'boutique', 'session', 'benevole', 'produit', 'quantite', 'mode', 'CA_TTC', 'terminal', 'recu_le'],
   ENT_CLOT: ['cle', 'cloture_le', 'match', 'date_match', 'boutique', 'session', 'saisi_par', 'type', 'terminal', 'tablette_EUR', 'compte_EUR', 'ecart_EUR', 'tickets', 'recu_le'],
+  ENT_NOTES: ['cle', 'recu_le', 'match', 'date_match', 'boutique', 'session', 'genre', 'texte'],
   ENT_TELE: ['date_match', 'terminal', 'libelle', 'montant_EUR', 'nb_transactions', 'source (PDF / relevé)', 'saisi_par', 'commentaire'],
   // Terminaux (table de Clément du 24/11/2026) — même liste que la tablette
   TERMINAUX: {
@@ -58,7 +59,7 @@ const CM = {
 function cm_gardeAvantEb_(maintenant) {
   const pb = cm_problemesAvantEb_(maintenant || new Date());
   if (pb.length) throw new Error('eb_appliquer REFUSÉ — ' + pb.join(' · ') +
-    ' (ordre : « Synchroniser tout » sur les 2 tablettes → comptage d\'Élise dans « En boutique » → eb_simuler → eb_appliquer).');
+    ' (ordre : « Envoyer toutes les ventes » sur les 2 tablettes → comptage d\'Élise dans « En boutique » → eb_simuler → eb_appliquer).');
   return true;
 }
 
@@ -202,7 +203,24 @@ function cm_apresImport_(payload) {
     base('Espèces (net du fond de ' + fond + ' €)', '', c.esp_tablette, (tiroir === '' || tiroir === null || tiroir === undefined) ? '' : cm_num_(tiroir) - fond);
     if (rowsC.length) shC.getRange(shC.getLastRow() + 1, 1, rowsC.length, CM.ENT_CLOT.length).setValues(rowsC);
   }
-  return { tpe: rowsT.length, cloture: rowsC.length };
+  // 23/12/2026 : fond d'ouverture, relais, recomptages, erreurs signalées, mot du bénévole → 26c, lu par l'onglet CAISSE
+  const notes = [];
+  (s.erreurs || []).forEach(t => notes.push(['À voir', t]));
+  (s.reouvertures || []).forEach(t => notes.push(['À voir', 'Caisse rouverte après clôture le ' + Utilities.formatDate(new Date(t), CM.TZ, 'dd/MM à HH:mm')]));
+  (s.releves || []).forEach(r => notes.push(['Relais', (r.de || '?') + ' → ' + (r.vers || '?') + ' : ' + (r.ecart_esp === null || r.ecart_esp === undefined ? 'tiroir non compté' : 'tiroir compté ' + cm_eur_(r.esp_comptees) + ', attendu ' + cm_eur_(r.esp_attendues))]));
+  if (String(s.note_transmission || '').trim()) notes.push(['Mot du bénévole', String(s.note_transmission).trim()]);
+  let nbNotes = 0;
+  if (notes.length) {
+    const shN = cm_onglet_(ss, CM.NOTES, CM.ENT_NOTES), dejaN = cm_cles_(shN), rowsN = [];
+    notes.forEach(([g, t]) => {
+      t = String(t).slice(0, 400); const cle = s.id + '|' + g + '|' + t;
+      if (dejaN[cle]) return; dejaN[cle] = 1;
+      rowsN.push([cle, now, match, String(s.date || ''), b, s.id, g, /^[=+@-]/.test(t) ? "'" + t : t]);
+    });
+    if (rowsN.length) shN.getRange(shN.getLastRow() + 1, 1, rowsN.length, CM.ENT_NOTES.length).setValues(rowsN);
+    nbNotes = rowsN.length;
+  }
+  return { tpe: rowsT.length, cloture: rowsC.length, notes: nbNotes };
 }
 
 /* ============================ 3. RAPPORT DE CLÔTURE ============================ */
@@ -336,7 +354,7 @@ function cm_ecrireRapport_(ss, R) {
   push(R.resume);
   push('');
   push('1. Synchronisation des tablettes', 'articles vus en direct mais pas dans 01_VENTES');
-  R.synchro.forEach(s => push(cm_nomB_(s.boutique), s.manque, s.manque ? '❌ faire « Synchroniser tout »' : '✅'));
+  R.synchro.forEach(s => push(cm_nomB_(s.boutique), s.manque, s.manque ? '❌ faire « Envoyer toutes les ventes »' : '✅'));
   push('');
   push('2. Ventes (01_VENTES)', 'sessions tablette', 'articles', 'CA TTC', 'dont CB', 'dont espèces', 'autre', 'offerts (art.)', 'hors catalogue (art.)');
   R.boutiques.forEach(b => push(cm_nomB_(b.boutique), b.sessions, b.articles, b.ca, b.cb, b.esp, b.autre, b.offerts, b.divers));

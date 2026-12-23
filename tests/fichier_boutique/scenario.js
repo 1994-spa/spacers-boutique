@@ -81,7 +81,7 @@ console.log('1 bis. Mémos');
   check(B.get(8, 12) === 'Compté GP (0 si aucun)' && B.get(4, 15) === '✅ Valider →' && B.get(4, 17) === false && B.get(4, 8) === '' &&
         B.get(4, 4) === '📝 Proposer le réassort →' && B.get(4, 12) === false, 'COMPTAGE : en-tête ligne 8, Valider en Q4 (hors des colonnes repliées), Proposer en L4');
   const Ap0 = F.getSheetByName('CAISSE');
-  check(Ap0.get(4, 1) === 'Match (liste) :' && Ap0.get(4, 4) === 'Ton prénom :' && Ap0.get(5, 1) === 'Commentaire :' &&
+  check(Ap0.get(4, 1) === 'Match (liste) :' && Ap0.get(4, 4) === 'Ton prénom :' && Ap0.get(5, 1) === 'Motif de l\'écart :' &&
         Ap0.get(8, 7) === 'CB relevé TPE (ticket de fin)' && Ap0.get(8, 8) === 'Espèces comptées (SANS les 30 € du fond)',
         'CAISSE : libellés « Match (liste) » / « Ton prénom », colonnes TPE / espèces renommées, rien de décalé');
   // chaque libellé cité dans les mémos existe bien dans l'onglet
@@ -268,7 +268,7 @@ check(T.mails.length === 0, 'pas d\'alerte tant qu\'une tablette n\'a pas synchr
   const nbMv = MV.getLastRow(), avant = JSON.stringify(stock('ECH-TU')), res0 = B.get(be2, 17);
   B.getRange('B4').setValue('Élise'); B.getRange(be2, 12).setValue(5); B.getRange(be2, 15).setValue(2);
   B.getRange('Q4').setValue(true); run('fb_traiterDemandes()');
-  check(B.get(5, 1) === '❌ Des ventes des tablettes ne sont pas encore arrivées (GP : 0, VIP : 1). Fais « Synchroniser tout » sur chaque tablette, ' +
+  check(B.get(5, 1) === '❌ Des ventes des tablettes ne sont pas encore arrivées (GP : 0, VIP : 1). Fais « Envoyer toutes les ventes » sur chaque tablette, ' +
         'attends que le bandeau rouge en A6 disparaisse (10 min max), puis recoche Valider. Rien n\'a été enregistré.', 'A1 : validation refusée tant qu\'une vente VIP n\'est pas synchronisée (message exact en A5)');
   check(JSON.stringify(stock('ECH-TU')) === avant && MV.getLastRow() === nbMv && B.get(be2, 17) === res0, 'A1 : aucun mouvement, stock inchangé, résultat de ligne inchangé');
   check(B.get(be2, 12) === 5 && B.get(be2, 15) === 2 && B.get(4, 17) === false, 'A1 : cases jaunes NON vidées (comptage et ajout), case Valider décochée');
@@ -353,7 +353,7 @@ check(T.triggers.some(t => t.h === 'eb_simuler') && T.triggers.filter(t => /^fb_
 { const N = F.getSheetByName('📖 LISEZ-MOI'); const txt = Array.from({ length: 60 }, (_, i) => N.get(i + 1, 1)).join('\n');
   check(T.props.FB_NOTICE_VERSION === 'fb-notice-v8' && N.getRange('A1').getNote() === '' && N.getLastRow() <= 36, 'notice v6 : une page (30 lignes au plus), sans note technique');
   check(/JE PASSE LES COMMANDES/.test(txt) && /JE TIENS LA BOUTIQUE/.test(txt) && /JE SUIS LES FINANCES/.test(txt) && !/CRM|En boutique|1_COMMANDE|2_BOUTIQUE|5_APRES/.test(txt), 'notice v6 : trois métiers, noms d\'onglets actuels');
-  check(/échange de taille/.test(txt) && /Synchroniser tout/.test(txt) && /Mettre à jour le catalogue/.test(txt), 'notice v6 : règles gardées (échange, synchro avant, catalogue après)'); }
+  check(/échange de taille/.test(txt) && /Envoyer toutes les ventes/.test(txt) && /Mettre à jour le catalogue/.test(txt), 'notice v6 : règles gardées (échange, synchro avant, catalogue après)'); }
 
 // ---------- 8. Passage de la disposition du 24/11 (« En boutique ») au mode complet ----------
 console.log('8. Mise à jour d\'un onglet COMPTAGE de la version du 24/11');

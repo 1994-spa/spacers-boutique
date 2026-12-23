@@ -52,4 +52,27 @@ const r2 = post(payload);
 check(r2.status === 'ok' && r2.ventes_ajoutees === 0 && stock(2).B1 === 14 && stock(3).B1 === 3 && MV.getLastRow() === 3 && TP.getLastRow() === 4,
   'rejeu de la même session (réseau coupé avant la réponse) : 0 ligne, stock et mouvements inchangés');
 check(vm.runInContext('SB_VERROU_PROFONDEUR_', ctx) === 0, 'compteur du verrou revenu à 0 après le doPost');
+
+// 23/12/2026 : envoi coupé entre les ventes et le stock, puis renvoyé
+const s2 = JSON.parse(JSON.stringify(payload)); s2.session.id = 'sGP2'; s2.session.date = '2027-01-12'; s2.session.match_label = "Spacer's vs Chaumont";
+s2.session.erreurs = ['Tiroir recompté : 25,00 € puis 30,00 €']; s2.session.note_transmission = '=2+2 plus de M';
+s2.session.releves = [{ de: 'Marie', vers: 'Thomas', ecart_esp: -5, esp_comptees: 25, esp_attendues: 30 }, { de: 'Thomas', vers: 'Léa', ecart_esp: null }];
+s2.session.controle = { ts, esp_tablette: 0, esp_comptees_tiroir: 30, fond: 30, tpe: [] };
+s2.ventes.forEach(v => { v.timestamp = '2027-01-12T19:00:00.000Z'; });
+const vrai = ctx.sb_mouvement_, avant = [stock(2).B1, stock(3).B1, V.getLastRow()];
+const cols = ctx.colsParNom_; let casse = true;
+ctx.colsParNom_ = sh => { if (casse) throw new Error('panne simulée'); return cols(sh); };
+const k1 = post(s2); casse = false;
+check(k1.status !== 'ok' && V.getLastRow() === avant[2] + 3 && stock(2).B1 === avant[0], 'panne : ventes notées, stock pas encore baissé, la tablette reçoit une erreur');
+const k2 = post(s2);
+check(k2.status === 'ok' && k2.ventes_ajoutees === 0 && stock(2).B1 === avant[0] - 2 && stock(3).B1 === avant[1] - 1, 'renvoi : aucune vente en double, stock complété');
+const N = crm.getSheetByName('26c_NOTES_TABLETTE'), nN = N.getLastRow();
+check(nN === 5 && /25,00/.test(N.get(3, 8) + N.get(2, 8)) && /non compté/.test(N.get(4, 8)) && String(N.get(5, 8)).charAt(0) === "'", '26c : recomptage, 2 relais et mot du bénévole (jamais lu comme une formule)');
+const k3 = post(s2);
+check(k3.status === 'ok' && stock(2).B1 === avant[0] - 2 && N.getLastRow() === nN, '3e envoi : rien ne bouge');
+const vieux = JSON.parse(JSON.stringify(payload)); vieux.session.id = 'ancien'; vieux.ventes.forEach(v => { V.appendRow([new Date(ts), 'tablette', 'ancien_' + v.id, '', v.produit_nom]); });
+const b0 = stock(2).B1; post(vieux); check(stock(2).B1 === b0, 'ancien match sans mouvement : signalé, jamais retiré en double');
+const vraiCl = ctx.cm_apresImport_; ctx.cm_apresImport_ = () => { throw new Error('26b protégé'); };
+s2.session.id = 'sGP3'; const k4 = post(s2); ctx.cm_apresImport_ = vraiCl; const b1 = stock(2).B1; const k5 = post(s2);
+check(k4.status === 'error' && /comptage/.test(k4.message) && k5.status === 'ok' && stock(2).B1 === b1, 'comptage non noté : erreur visible, le renvoi le note sans toucher au stock');
 console.log(ok + ' contrôles OK');

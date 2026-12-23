@@ -172,4 +172,18 @@ CT.appendRow([new Date(), "Spacer's vs Nice", 'Boutique VIP', 40, 40, 30, -10, 0
 check(run('fb_clotures_()').some(c => c.boutique === 'VIP' && c.type === 'CB' && /^❌/.test(c.etat)), '« RAS » n\'explique pas un écart');
 CT.appendRow([new Date(2020, 0, 1), "Spacer's vs Nice", 'Boutique GP', 30, 30, 30, 0, 0, '', '', 0, 'Méline', '', '']);
 check(run('fb_clotures_()').some(c => c.boutique === 'GP' && c.type === 'CB' && c.ecart === -5), 'un ancien contrôle ne masque pas une clôture plus récente');
+
+console.log('7. Retours des agents du 23/12 (soir)');
+V.appendRow([new Date(2026, 9, 17, 20), 'hors_match', 'RV-01-1710', '', 'Écharpe', '', 1, 15, 15, "Spacer's vs Sète", 'B2', '2026-2027', 'À confirmer', '', '']);
+M.appendRow(run('SB.ENTETES_MOUVEMENTS').map(k => ({ horodatage: new Date(2026, 11, 5, 19), type: 'RETRAIT_ADDON', ref_boutique: 'ECH-TU', produit: 'Écharpe', point: 'B1', quantite: -1, valeur: -5, type_dotation: 'Demi-abonnement', match: "Spacer's vs Nice" }[k] || '')));
+P.set(P.find(8, 'ECH-TU', 2), 6, 0);
+const NT = crm.insertSheet('26c_NOTES_TABLETTE'); NT.appendRow(run('CM.ENT_NOTES')); NT.appendRow(['n1', new Date(), "Spacer's vs Nice", '', 'B1', 's', 'À voir', 'Relais Marie → Thomas : tiroir -5,00 €']);
+run('majFichierBoutique()'); run('fb_activerCRM_()'); run('dy_tourner_(false)');
+const f3 = texte('FINANCES', 11);
+check(/Caisse jamais comptée : Sète VIP\|15/.test(f3), 'vente VIP notée à la main : comptée dans « Caisse jamais comptée »');
+check(/Spacer's vs Nice\|70\|0\|\|70\|11.67\|58.33/.test(f3), 'encaissements : CB, espèces, TVA et HT par match');
+check(/Écharpe\|05\/12\/2026\|1\|5\|.*Demi-abonnement/.test(f3), 'écharpe du demi-abonné : dans les cadeaux, plus dans les ventes Tickie');
+check(/offert\|.*demi-abonné/.test(texte('JOURNAL', 12)), 'JOURNAL : écharpe « offerte », pas « payée en ligne »');
+check(/^✏ À régler/.test(K.get(7, 1)) && /Relais Marie/.test(K.get(28, 3)), 'CAISSE : phrase « quoi faire » et notes des tablettes');
+{ const B = F.getSheetByName('COMPTAGE'), i = B.find(1, 'ECH-TU', 9); check(/\+1 VIP/.test(B.get(i, 10)), 'réassort : boutique VIP vide, déjà vendu cette saison, reste au dépôt → +1'); }
 console.log('\n' + ok + ' contrôles OK');

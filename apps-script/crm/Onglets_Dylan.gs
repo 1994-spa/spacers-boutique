@@ -315,15 +315,17 @@ function dy_commandes_(sh, C) {
 function dy_lignesACommander_(C, cde, D) {
   const sorti = {};
   ((D && D.journal) || []).forEach(j => { if (j.ref) sorti[j.ref] = (sorti[j.ref] || 0) + (Number(j.q) || 0); });
+  const cout = q => x => (q && Number(x.cout) > 0 ? Math.round(q * x.cout * 100) / 100 : q ? 'prix inconnu' : '');
   const L = [], nM = Math.max(1, ((D && D.matchs) || []).filter(m => m.match !== 'Hors match').length);
   C.liste.forEach(p => DY.TAILLES.forEach(t => {
     const x = p.cols[t];
     if (!x) return;
     const stock = x.R + x.B1 + x.B2, att = cde.attente[x.ref] || 0, v = sorti[x.ref] || 0, seuil = Number(x.seuil) || 0;
-    const cible = Math.max(seuil, Math.ceil(v / nM * DY.MATCHS_COUVERTS), v > 0 ? 1 : 0), manque = Math.max(0, cible - stock - att);
+    // 23/12 : une taille vendue une seule fois de la saison → 1 pièce suffit (pas le seuil), pour ne pas trop acheter
+    const cible = v === 1 ? 1 : Math.max(seuil, Math.ceil(v / nM * DY.MATCHS_COUVERTS), v > 0 ? 1 : 0), manque = Math.max(0, cible - stock - att);
     const prio = !manque ? 3 : (stock <= 0 && v > 0 ? 0 : (v > 0 ? 1 : 2));
     L.push({ prio: prio, v: [['🔴 Épuisé, et ça se vend', '🟠 Bientôt épuisé', '⚪ Bas, mais jamais vendu', '🟢 Assez'][prio],
-      p.lib, t === 'TU' && dy_taille_(x.taille) === null ? x.taille : t, stock, att || '', v || '', prio === 2 ? '' : cible, prio === 2 ? 'non' : manque || '', cde.total[x.ref] || ''] });
+      p.lib, t === 'TU' && dy_taille_(x.taille) === null ? x.taille : t, stock, att || '', v || '', prio === 2 ? '' : cible, prio === 2 ? 'non' : manque || '', prio === 2 ? '' : cout(manque)(x), cde.total[x.ref] || ''] });
   }));
   return L.sort((a, b) => a.prio - b.prio || (Number(b.v[5]) || 0) - (Number(a.v[5]) || 0));
 }
@@ -331,12 +333,12 @@ function dy_lignesACommander_(C, cde, D) {
 function dy_construireACommander_(ss, C, cde, D) {
   const sh = ss.getSheetByName(DY.T.ACO) || ss.insertSheet(DY.T.ACO);
   const L = dy_lignesACommander_(C, cde, D), H = 5;
-  const COLS = ['Urgence', 'Produit', 'Taille', 'En stock', 'Déjà commandé, pas livré', 'Vendu cette saison', 'Stock visé', 'À commander', 'Commandé en tout'];
+  const COLS = ['Urgence', 'Produit', 'Taille', 'En stock', 'Déjà commandé, pas livré', 'Vendu cette saison', 'Stock visé', 'À commander', 'Coût HT estimé', 'Commandé en tout'];
   const nb = p => L.filter(l => l.prio === p).length;
   sh.clear();
   sh.getRange('A1').setValue('À COMMANDER — ce qui manque, du plus urgent au moins urgent').setFontSize(14).setFontWeight('bold').setFontColor(DY.NUIT);
-  sh.getRange('A2').setValue('🔴 ' + nb(0) + ' tailles épuisées qui se vendent   ·   🟠 ' + nb(1) + ' bientôt épuisées   ·   ⚪ ' + nb(2) + ' basses mais jamais vendues').setFontWeight('bold').setFontColor(DY.NUIT);
-  sh.getRange('A3').setValue('Rien à écrire ici. « Stock visé » = de quoi tenir ' + DY.MATCHS_COUVERTS + ' matchs au rythme de la saison, sans descendre sous le seuil d\'alerte. Jamais vendu = pas de conseil d\'achat.').setFontColor('#333333');
+  sh.getRange('A2').setValue('🔴 ' + nb(0) + ' tailles épuisées qui se vendent   ·   🟠 ' + nb(1) + ' bientôt épuisées   ·   ⚪ ' + nb(2) + ' basses mais jamais vendues   ·   Coût estimé : ' + fb_eur_(L.reduce((s, l) => s + (typeof l.v[8] === 'number' ? l.v[8] : 0), 0)) + ' HT').setFontWeight('bold').setFontColor(DY.NUIT);
+  sh.getRange('A3').setValue('Rien à écrire ici. « Stock visé » = de quoi tenir ' + DY.MATCHS_COUVERTS + ' matchs au rythme de la saison, sans descendre sous le seuil d\'alerte. Vendu une seule fois = 1 pièce. Jamais vendu = pas de conseil d\'achat.').setFontColor('#333333');
   sh.getRange('A4').setValue('Quand c\'est commandé, note-le dans l\'onglet COMMANDES. Dernière mise à jour : ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm')).setFontColor('#777777');
   sh.getRange(H, 1, 1, COLS.length).setValues([COLS]).setBackground(DY.NUIT).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
   if (L.length) {
@@ -345,9 +347,10 @@ function dy_construireACommander_(ss, C, cde, D) {
       .setFontColors(L.map(l => new Array(COLS.length).fill(l.prio === 3 ? '#6b7280' : '#000000')));
     sh.getRange(H + 1, 3, L.length, COLS.length - 2).setHorizontalAlignment('center');
     sh.getRange(H + 1, 8, L.length, 1).setFontWeight('bold');
+    sh.getRange(H + 1, 9, L.length, 1).setNumberFormat('#,##0.00 €');
   }
   sh.setFrozenRows(H);
-  [190, 220, 65, 75, 115, 95, 80, 85, 95].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  [190, 220, 65, 75, 115, 95, 80, 85, 95, 95].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.setRowHeight(H, 40);
   sh.setHiddenGridlines(true);
   dy_proteger_(sh, [], 'Vue calculée — rien à saisir ici');
@@ -737,7 +740,7 @@ function dy_remplirJournal_(sh, D) {
     d: j.d instanceof Date && j.d.getTime() > 0 ? new Date(j.d.getTime()) : '',
     v: [j.match, j.boutique, j.type, j.ref, j.article, j.taille, j.q, j.pu, j.ca, j.paiement,
         [j.remise ? 'remise ' + j.remise : '', j.remarque || ''].filter(String).join(' · ')],
-    k: /add-on/i.test(String(j.type)) ? 'addon' : 'vente'
+    k: j.demi ? 'sortie' : /add-on/i.test(String(j.type)) ? 'addon' : 'vente'
   }));
   const shM = SpreadsheetApp.getActive().getSheetByName('11_MOUVEMENTS_STOCK');
   if (shM && shM.getLastRow() > 1) {

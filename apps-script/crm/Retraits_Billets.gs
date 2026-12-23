@@ -56,7 +56,8 @@ const RETRAITS_CFG = {
   // Lecture seule dans Tickie : le scan boutique ne valide jamais l'entrée (aucun check-in).
   DEMI: {
     EVENT:   '69fc9d2b69a5578199f9d5e9',
-    TYPES:   ['6b2115f7fc358f0be4b24282', '6ae07ee89992327932a1a02b'],
+    // Commandant et Spationaute en vente, puis leurs 4 variantes inactives (autres catégories de places)
+    TYPES:   ['6b2115f7fc358f0be4b24282', '6ae07ee89992327932a1a02b', '6b21166cfc358f0be4b24283', '6b211685fc358f0be4b24284', '6b211713fc358f0be4b24285', '6b21171ffc358f0be4b24286'],
     PRODUIT: 'Écharpe offerte – demi-abonnement',
     REF:     'ECH-TU',
     MOTIF:   'Offert · demi-abonnement',
