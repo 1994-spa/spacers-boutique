@@ -196,14 +196,13 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pt-price{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--navy);white-space:nowrap}
 .pt-stock{font-size:16px;font-weight:700;color:var(--muted);white-space:nowrap}
 .pt-stock.low{color:var(--warn)}.pt-stock.out{color:var(--err)}
-.pt-qty{position:absolute;top:14px;right:8px;background:var(--navy);color:#fff;font-weight:900;font-size:16px;min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;padding:0 8px}
+.pt-qty{position:absolute;bottom:32px;right:8px;background:var(--navy);color:#fff;font-weight:900;font-size:16px;min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;padding:0 8px}
 .pt-flag{position:absolute;top:14px;right:8px;font-size:16px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--err);color:#fff}
 
 .pt-flag.gp{display:none}
 .ptiles.tl .pt-sub{text-transform:none;letter-spacing:0}
 .ptiles.tl{grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:10px}.ptiles.tl .ptile{min-height:106px}.ptiles.tl .pt-in{padding:7px 9px 8px}.ptiles.tl .pt-foot{padding-top:4px}
 .pgroup-h{margin-bottom:7px}.rupts{margin-top:9px}
-.ptile.incart .pt-main.long{padding-right:36px}
 /* panier */
 .panzone{background:var(--surface);border-left:1.5px solid var(--border);display:flex;flex-direction:column;min-height:0;box-shadow:-4px 0 18px rgba(0,0,55,.06)}
 .phd{padding:6px 16px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
@@ -1813,7 +1812,7 @@ function rPan(){
   const el=$('pItems');
   if(!items.length){
     const d=derniere;
-    el.innerHTML=d?'<div class="done"><div class="d-ico">✓</div><div class="d-amt">'+fmt(d.tot)+'</div><div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+(d.course?'':'<div class="d-next">Client suivant : touche un article</div>')+'</div>'
+    el.innerHTML=d?'<div class="done">'+(d.course?'':'<div class="d-ico">✓</div>')+(d.course&&d.mon>0?'':'<div class="d-amt">'+fmt(d.tot)+'</div>')+'<div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+(d.course?'':'<div class="d-next">Client suivant : touche un article</div>')+'</div>'
       :_repr?'<div class="done"><div class="d-amt">Vente annulée</div><div class="d-next">Le client prend autre chose, ou paie autrement ?</div><button class="btn btn-p btn-big w100" onclick="reprendreArticles()">Reprendre '+(_repr.items.reduce((s,x)=>s+x.qty,0)>1?'ces '+_repr.items.reduce((s,x)=>s+x.qty,0)+' articles':'cet article')+'</button></div>'
       :'<div class="empty"><span class="stepn">2</span><br>Touche un article<br>pour l\'ajouter</div>';
     return;}
@@ -2039,7 +2038,7 @@ async function showRecap(){
 }
 let _cloE=null,_cloT=null,_cloS='',_cloP=null;   // _cloP : premier comptage, saisi avant de voir le montant attendu
 function voirEcarts(){
-  if(lireMontant('cloEspC')===''){toast('Compte d\'abord l\'argent du tiroir');$('cloEspC').focus();return;}
+  if(lireMontant('cloEspC')===''){toast($('cloEspC').value.trim()?'Montant illisible : écris par exemple 125,50':'Compte d\'abord l\'argent du tiroir');$('cloEspC').focus();return;}
   if(horsBornes(lireMontant('cloEspC'))){toast('Montant du tiroir à vérifier');$('cloEspC').focus();return;}
   if(!_cloP)_cloP={att:_cloT.esp,ts:new Date().toISOString(),esp:lireMontant('cloEspC'),tpe:(_cloT.tpe||[]).map((t,i)=>lireMontant('cloTpe'+i)),cb:(_cloT.tpe||[]).map(t=>t.cb)};
   rCloVu();rCloEcarts();
@@ -2048,7 +2047,7 @@ function voirEcarts(){
 function rCloVu(){const v=!!_cloP;$('cloCons').style.display=v?'none':'';$('cloAtt').style.display=v?'':'none';$('cloVoir').style.display=v?'none':'';document.querySelectorAll('#cloCtlRows .c-att,#cloCtlRows .ctl-ec').forEach(e=>{e.style.display=v?'':'none';});}
 async function ouvrirCloture(){
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
-  const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;const espV=totauxCloture(v).esp;if(!memeClo)_cloP=sess.comptage||null;if((_cloP&&_cloP.att!==espV)||(memeClo&&_cloE!==espV)){_cloP=null;const i=garde.findIndex(g=>g[0]==='cloEspC');if(i>=0)garde.splice(i,1);}_cloE=espV;   // fermer puis rouvrir garde ce qui était saisi
+  const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;const espV=totauxCloture(v).esp;if(!memeClo)_cloP=sess.comptage||null;if(_cloP&&_cloP.att!==espV&&ecartSigne(_cloP.esp,_cloP.att+FOND_CAISSE)){const l=sess.comptages_ecartes=(sess.comptages_ecartes||[]).concat([_cloP]);dAll('sessions').then(a=>{const x=a.find(z=>z.id===_cloS);if(x){x.comptages_ecartes=l;return dPut('sessions',x);}}).catch(e=>console.error(e));}if((_cloP&&_cloP.att!==espV)||(memeClo&&_cloE!==espV)){_cloP=null;const i=garde.findIndex(g=>g[0]==='cloEspC');if(i>=0)garde.splice(i,1);}_cloE=espV;   // fermer puis rouvrir garde ce qui était saisi
   const T=_cloT=totauxCloture(v);
   $('cloEsp').textContent=fmt(T.esp+FOND_CAISSE);
   $('cloEspSub').textContent=fmt(T.esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('cloEnv').textContent=nomPt(CFG.boutique_id);if(!memeClo)document.querySelectorAll('.cloCk').forEach(x=>{x.checked=false;});
@@ -2095,6 +2094,7 @@ async function cloSess(){
   const all=await dAll('sessions');const s=all.find(x=>x.id===sess.id);
   if(s){
     s.statut='clos';s.note_transmission=$('cloNote').value.trim();s.erreurs=libErreurs((await dAll('ventes')).filter(x=>x.session_id===s.id)).concat(errRelais(s));
+    (s.comptages_ecartes||[]).forEach(c=>s.erreurs.push('Comptage précédent : '+fmt(c.esp)+' pour '+fmt(c.att+FOND_CAISSE)+' attendus'));
     if(_cloP&&lireMontant('cloEspC')!==_cloP.esp)s.erreurs.push('Tiroir recompté : '+fmt(_cloP.esp)+' puis '+(lireMontant('cloEspC')===''?'rien':fmt(lireMontant('cloEspC'))));
     try{if(_cloT)s.controle=controleCloture(_cloT,s.benevole);}catch(e){console.error('Contrôle de clôture',e);}
     const v=(await dAll('ventes')).filter(x=>x.session_id===s.id);
@@ -2664,7 +2664,7 @@ function fermerPlus(){$('ov-plus').classList.remove('on');}
 // Passage de caisse en cours de match : les ventes suivantes portent le nouveau prénom
 function ouvrirRelais(){if(_relS!==sess.id){_relS=sess.id;_relP=null;$('relNom').value='';$('relNote').value='';}$('relEsp').value='';$('ov-relais').classList.add('on');}
 const errRelais=s=>{let av=0;return((s&&s.releves)||[]).map(r=>{   // chaque relais ne porte que SA variation
-  const q='Relais '+(r.de||'?')+' → '+r.vers+' : tiroir ';if(r.ecart_esp===null||r.ecart_esp===undefined)return q+'non compté';
+  const q='Relais '+(r.de||'?')+' → '+r.vers+' : tiroir ';if(r.ecart_esp===null||r.ecart_esp===undefined)return q+'non compté'+(r.premier_comptage!=null?' (1er comptage '+fmt(r.premier_comptage)+')':'');
   const d=Math.round((r.ecart_esp-av)*100)/100;av=r.ecart_esp;const re=r.premier_comptage!=null&&r.premier_comptage!==r.esp_comptees;
   return d||re?q+(d?(d>0?'+':'')+fmt(d):'juste')+(re?' (1er comptage '+fmt(r.premier_comptage)+')':''):'';}).filter(Boolean);};
 let _relS='',_relP=null;   // saisie du relais gardée si un client arrive ; _relP : premier comptage
@@ -2677,7 +2677,7 @@ async function validerRelais(){
   if(ec===null){if(!await demander('Tiroir pas compté','S\'il manque de l\'argent ce soir, on ne saura pas quand.','Passer sans compter','Revenir et compter'))return;}
   const dej=((s.releves||[]).filter(r=>r.ecart_esp!=null).pop()||{}).ecart_esp||0;
   if(ec!==null&&Math.abs(ec)>=0.005&&!await demander(ec<0?'Il manque '+fmt(-ec):'Il y a '+fmt(ec)+' en trop','Compté : '+fmt(cpt)+'<br>Attendu : '+fmt(att)+(dej?'<br>Dont '+(dej>0?'+':'')+fmt(dej)+' déjà noté au relais précédent':''),'Continuer avec cet écart','Recompter'))return;
-  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,premier_comptage:ec===null||!_relP?null:_relP.v,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;_relS='';_relP=null;
+  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,premier_comptage:_relP?_relP.v:null,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;_relS='';_relP=null;
   await dPut('sessions',s);sess=s;$('ov-relais').classList.remove('on');rCai();
   if(t)await demander('Pour '+n,esc(t),'','Compris');
   if(!await demander('Bonjour '+n+' !','Première fois à la caisse ?','Voir les 4 étapes','Non, je connais',true)){toast('Caisse passée à '+n);return;}
