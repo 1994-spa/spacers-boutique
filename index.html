@@ -46,7 +46,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .tb-logo .star{width:14px;height:14px;fill:var(--day)}
 .tb-mid{flex:1;min-width:0}
 .tb-match{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tb-date{font-size:12px;color:rgba(255,255,255,.72);font-weight:500}
+.tb-date{font-size:14px;color:rgba(255,255,255,.72);font-weight:500}
 .tb-right{display:flex;gap:8px;align-items:center;flex-shrink:0}
 .tb-badge{background:var(--day);color:var(--navy);font-weight:900;font-size:13px;padding:6px 12px;border-radius:20px;letter-spacing:.5px}
 .tb-btn{height:44px;min-width:44px;padding:0 14px;border-radius:var(--rs);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:1px solid rgba(255,255,255,.16)}
@@ -56,11 +56,11 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 
 /* ── Éléments communs ── */
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px}
-.card-t{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card-t{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .lbl{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px;display:block}
 .inp{background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--rs);font-size:16px;padding:13px 14px;width:100%}
 .inp:focus{border-color:var(--navy);background:#fff}
-.hint{font-size:12px;color:var(--faint);margin-top:6px}
+.hint{font-size:14px;color:var(--muted);margin-top:6px}
 .btn{height:var(--tap);border-radius:var(--rs);font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;transition:transform .12s}
 .btn:active:not(:disabled){transform:scale(.97)}
 .btn:disabled{opacity:.38}
@@ -86,7 +86,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 
 /* ── Toast ── */
-#toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;font-size:15px;font-weight:700;padding:13px 26px;border-radius:40px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;box-shadow:var(--shadow-lg)}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--navy);color:#fff;font-size:15px;font-weight:700;padding:13px 26px;border-radius:40px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;box-shadow:var(--shadow-lg)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ── Indication portrait ── */
@@ -192,19 +192,19 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pt-sub{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt-foot{display:flex;flex-direction:column;margin-top:auto;padding-top:8px;gap:1px}
 .pt-price{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--navy);white-space:nowrap}
-.pt-stock{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.pt-stock{font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
 .pt-stock.low{color:var(--warn)}.pt-stock.out{color:var(--err)}
 .pt-qty{position:absolute;top:14px;right:8px;background:var(--navy);color:#fff;font-weight:900;font-size:15px;min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;padding:0 8px}
-.pt-flag{position:absolute;top:14px;right:8px;font-size:11px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--err);color:#fff}
+.pt-flag{position:absolute;top:14px;right:8px;font-size:13px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--err);color:#fff}
 
 /* panier */
 .panzone{background:var(--surface);border-left:1.5px solid var(--border);display:flex;flex-direction:column;min-height:0;box-shadow:-4px 0 18px rgba(0,0,55,.06)}
-.phd{padding:12px 16px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.phd{padding:6px 16px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
 .ptit{font-size:14px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
 .pbadge{background:var(--navy);color:#fff;font-size:14px;font-weight:900;min-width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:0 7px}
 .scanzone{padding:10px 14px 0;flex-shrink:0}
 .btn-scan{width:100%;min-height:54px;border-radius:var(--rs);border:2px dashed rgba(0,0,55,.35);background:var(--surface-2);font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--navy)}
-.btn-scan small{font-weight:600;color:var(--muted);font-size:12px}
+.btn-scan small{font-weight:600;color:var(--muted);font-size:14px}
 .ticket-badge{display:flex;align-items:center;gap:10px;background:var(--ok-bg);border:2px solid var(--ok);border-radius:var(--rs);padding:8px 10px 8px 12px;font-size:22px}
 .ticket-badge div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .ticket-badge b{font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -217,7 +217,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pitems{flex:1;min-height:0;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
 .pi{background:var(--surface-2);border:1px solid var(--divider);border-radius:var(--rs);padding:8px 8px 8px 12px;display:flex;align-items:center;gap:8px}
 .pinam{flex:1;min-width:0;font-size:15px;font-weight:800;line-height:1.25}
-.pinam small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.pinam small{display:block;font-size:14px;font-weight:600;color:var(--muted)}
 .piqty{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .qb{background:#fff;border:1.5px solid var(--border);color:var(--navy);width:44px;height:44px;border-radius:10px;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .qb.plus{background:var(--navy);color:#fff;border-color:var(--navy)}
@@ -234,11 +234,22 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pb-cb{background:var(--navy);color:#fff}
 .pb-esp{background:var(--day);color:var(--navy)}
 .pb-off{grid-column:span 2;height:44px;background:var(--surface);border:1.5px solid var(--border);color:var(--muted);font-size:14px;font-weight:700}
-.minor{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.minor button{height:42px;font-size:13px;font-weight:700;color:var(--muted);border-radius:var(--rs);background:var(--surface-2)}
+.minor{display:flex;gap:8px}
+.minor button{flex:1;min-width:0;height:52px;font-size:14px;line-height:1.15;font-weight:800;color:var(--text);border-radius:var(--rs);background:var(--surface-2);border:1.5px solid var(--border);padding:0 4px}
+.minor .web{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.plus-l{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plus-l button{min-height:72px;border-radius:var(--r);background:var(--surface);border:2px solid var(--border);font-size:16px;font-weight:800;color:var(--navy);padding:8px}
+.crs-band{display:none;height:48px;border-radius:var(--rs);font-weight:900;font-size:15px}
+.crs-band.on{display:block}
+#ov-dem{z-index:940}
+.alerte{background:var(--err-bg);border:2px solid var(--err);color:var(--err);border-radius:var(--rs);padding:10px 14px;font-size:16px;font-weight:800;line-height:1.35}
+.sos2{background:var(--navy);color:#fff;border-radius:var(--r);padding:14px 18px;font-size:16px;font-weight:700}
+.sos2 b{display:block;font-size:26px;font-weight:900;margin-top:2px}
+.coche{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px;font-weight:700}
+.coche input{width:28px;height:28px;accent-color:var(--ok);flex-shrink:0}
 .caband{background:var(--surface);padding:7px 16px;display:flex;justify-content:space-around;align-items:center;border-top:1.5px solid var(--border);flex-shrink:0;gap:10px}
 .cai{text-align:center}
-.cal{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.cal{font-size:13px;letter-spacing:.02em;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 .cav{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
 .cav.gr{color:var(--ok)}.cav.wt{color:var(--warn)}
 
@@ -257,7 +268,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .egv.err{color:var(--err)}
 .echbox{background:var(--ok-bg);border:2px solid var(--ok);border-radius:var(--r);padding:12px 18px}
 .echv{font-size:46px;font-weight:900;color:var(--ok);font-variant-numeric:tabular-nums}
-.bills{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.bills{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .np{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .nk{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--rs);height:66px;font-size:26px;font-weight:800;box-shadow:0 1px 2px rgba(0,0,55,.06);font-variant-numeric:tabular-nums}
 .nk:active{background:var(--navy);color:#fff;transform:scale(.95)}
@@ -273,9 +284,9 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .cb-amt{font-size:84px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
 .cb-sub{font-size:16px;color:#C8D2EB;font-weight:600;line-height:1.45}
 .cb-tpe{margin-top:12px;font-size:14px;color:#C8D2EB;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cb-tpe select{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:2px solid #91BEE6;background:#0B3446;color:#fff;max-width:100%}
-.ctl-row{display:grid;grid-template-columns:1fr 120px 110px;gap:8px;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line,#e3e8ef)}
-.ctl-row input{font:inherit;font-size:16px;padding:8px;border-radius:8px;border:2px solid #C8D2EB;width:100%;text-align:right}
+.cb-tpe select{font:inherit;font-size:16px;height:48px;padding:8px 10px;border-radius:10px;border:2px solid #91BEE6;background:#0B3446;color:#fff;max-width:100%}
+.ctl-row{display:grid;grid-template-columns:1fr 118px 84px;gap:8px;align-items:center;font-size:15px;padding:6px 0;border-bottom:1px solid var(--line,#e3e8ef)}
+.ctl-row input{font:inherit;font-size:18px;height:50px;padding:8px;border-radius:8px;border:2px solid #C8D2EB;width:100%;text-align:right}
 .ctl-ec{font-weight:900;text-align:right}.ctl-ec.ok{color:var(--ok)}.ctl-ec.ko{color:var(--err)}
 .cb-items{margin-top:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:10px;font-size:14px;color:#C8D2EB;max-height:26dvh;overflow:auto}
 .cb-items div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -305,7 +316,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .regle{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
 .regle:last-child{border-bottom:0}
 .regle .stepn{width:30px;height:30px;font-size:16px}
-.regle b{font-size:16px}.regle span{font-size:14px;color:var(--muted);line-height:1.4}
+.regle b{font-size:17px}.regle div span{font-size:14px;color:var(--muted);line-height:1.4}
 @keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
 
 /* ── Écrans à colonnes (récap, synchro, aide) ── */
@@ -432,7 +443,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 .crow .ci b{font-size:18px}
 .crow .ci small{display:block;font-size:13px;color:var(--muted);font-weight:600}
 .crow .cok{height:56px;padding:0 16px;border-radius:var(--rs);background:var(--ok);color:#fff;font-weight:900;font-size:16px}
-.crow .cko{height:56px;padding:0 12px;border-radius:var(--rs);background:var(--surface);border:1.5px solid var(--err);color:var(--err);font-weight:800;font-size:13px}
+.crow .cko{margin-right:18px;height:56px;padding:0 12px;border-radius:var(--rs);background:var(--surface);border:1.5px solid var(--err);color:var(--err);font-weight:800;font-size:13px}
 .rrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--divider)}
 .rrow:last-child{border:none}
 .rrow .ri{flex:1;min-width:0;font-size:15px;font-weight:700}
@@ -518,7 +529,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       </section>
       <div class="status3">
         <button class="stile" id="stCat" onclick="goSync()"><span class="h"><span class="dot"></span>Catalogue</span><b id="stCatV">—</b><small id="stCatS"></small></button>
-        <button class="stile" id="hPil" onclick="goSync()"><span class="h"><span class="dot"></span>Pilotage live</span><b id="hPilV">—</b><small id="hPilTxt"></small></button>
+        <button class="stile" id="hPil" onclick="goSync()"><span class="h"><span class="dot"></span>Envoi en direct</span><b id="hPilV">—</b><small id="hPilTxt"></small></button>
         <button class="stile" id="stSyn" onclick="goSync()"><span class="h"><span class="dot"></span>Synchro CRM</span><b id="stSynV">—</b><small id="stSynS"></small></button>
       </div>
     </div>
@@ -532,7 +543,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="kpi"><div class="kl">Vendu sur la tablette</div><div class="kv" id="kCA">0 €</div><div class="ks" id="kSub">0 vente</div></div>
         <div class="kpi"><div class="kl">Matchs</div><div class="kv" id="kMat">0</div><div class="ks" id="kSync">0 non synchro</div></div>
       </div>
-      <div class="sess-h"><span>Sessions</span></div>
+      <div class="sess-h"><span>Matchs sur cette tablette</span></div>
       <div class="slist scroll" id="sList" style="flex:1;min-height:0"></div>
       <button class="btn btn-s w100" onclick="ss('s-pilotage')">🆘 Aide, contact &amp; stock</button>
     </div>
@@ -553,11 +564,6 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="n" id="pilContact">Non configuré</div>
         <button id="pilCallBtn" style="display:none" onclick="appelerContact()">📞 Appeler maintenant</button>
       </div>
-      <div class="card">
-        <div class="card-t">Contact urgence</div>
-        <input id="pilContactInput" class="inp" placeholder="Nom — 06 XX XX XX XX">
-        <button class="btn btn-s w100" style="margin-top:10px" onclick="saveContact()">Enregistrer</button>
-      </div>
       <div id="pilNotePrec" class="note-box" style="display:none">
         <div class="nb-t">📋 Note du bénévole précédent</div>
         <div class="nb-x" id="pilNoteTxt"></div>
@@ -568,8 +574,8 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       <div class="card">
         <div class="card-t">Procédure match</div>
         <div class="step"><i>1</i><div><b>Avant le match — avec le wifi</b><span>Synchronisation → « Mettre à jour le catalogue » (charge aussi les retraits web) puis « Charger le match ». Vérifier le stock.</span></div></div>
-        <div class="step"><i>2</i><div><b>Pendant le match — hors ligne possible</b><span>Scanner le billet du client, vendre. Erreur → bouton rouge ↩ (30 s). CB : attendre le terminal.</span></div></div>
-        <div class="step"><i>3</i><div><b>Après le match</b><span>🏁 FIN → noter les espèces → note au suivant → Clôturer. Avec le wifi → « Synchroniser tout ».</span></div></div>
+        <div class="step"><i>2</i><div><b>Pendant le match — hors ligne possible</b><span>Scanner le billet, toucher les articles, encaisser. Erreur : bouton rouge (30 s). CB : attendre « ACCEPTÉ ».</span></div></div>
+        <div class="step"><i>3</i><div><b>Après le match</b><span>🏁 FIN → compter le tiroir → note au suivant → Clôturer, le soir même. Avec le wifi → « Synchroniser tout ».</span></div></div>
       </div>
     </div>
     <div class="col">
@@ -610,15 +616,12 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="paybtns">
           <button class="pb pb-cb" onclick="payer('CB')">💳 CB</button>
           <button class="pb pb-esp" onclick="ouvrirEsp()">💵 Espèces</button>
-          <button class="pb pb-off" onclick="payer('Offert')">🎁 Offert (motif demandé)</button>
         </div>
+        <button id="btnCourses" class="crs crs-band" onclick="ouvrirCourses()"></button>
         <div class="minor">
-          <button onclick="articleLibre()">➕ Article hors catalogue</button>
-          <button onclick="confirmerVider()">🗑 Vider le panier</button>
-          <button onclick="showHistorique()">🕐 Dernières ventes</button>
-          <button id="btn-retraits" onclick="ouvrirRetraits()" style="grid-column:1/-1;color:var(--ok);background:var(--ok-bg)">🎁 Retrait commande web (déjà payé)</button>
-          <button id="btnCourses" class="crs" onclick="ouvrirCourses()">🏃 Courses GP</button>
-          <button id="btnReassort" onclick="ouvrirReassort()">📦 Recevoir de GP</button>
+          <button onclick="payer('Offert')">🎁 Offert</button>
+          <button id="btn-retraits" class="web" onclick="ouvrirRetraits()">🎫 Retrait<br>web payé</button>
+          <button onclick="ouvrirPlus()">⋯ Plus</button>
         </div>
       </div>
     </div>
@@ -628,18 +631,19 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
     <div class="cai"><div class="cal">Ventes</div><div class="cav" id="bTx">0</div></div>
     <div class="cai"><div class="cal">🎫 Billets scannés</div><div class="cav" id="bScan">—</div></div>
     <div class="cai"><div class="cal">✓ Sauvegardé</div><div class="cav gr" id="bSave">0 vente</div></div>
-    <div class="cai"><div class="cal">📡 Pilotage</div><div class="cav" id="bPil">—</div></div>
+    <div class="cai"><div class="cal">📡 Envoi direct</div><div class="cav" id="bPil">—</div></div>
   </div>
 </div>
 
-<button id="undo" onclick="annuler()"><span>↩ Annuler la vente</span><span id="undoT">30</span></button>
+<button id="undo" onclick="demanderAnnulation()"><span id="undoL">↩ Annuler la vente</span><span id="undoT">30</span></button>
 
 <!-- ══ ESPÈCES ══ -->
 <div id="s-esp" class="screen">
   <div class="esp-wrap">
     <div class="esp-l">
       <div class="card"><div class="etl">Total à encaisser</div><div class="eto" id="eTo">0,00 €</div><div id="eRem" style="display:none"></div></div>
-      <div class="card"><div class="etl">Le client donne (touche le billet reçu)</div><div class="egv" id="eGv">—</div></div>
+      <div class="card"><div class="etl">Le client donne (touche chaque billet reçu)</div><div class="egv" id="eGv">—</div><div id="eDet" class="c-mut" style="font-size:15px;font-weight:700"></div></div>
+      <div class="alerte" id="eManque" style="display:none"></div>
       <div class="echbox" id="eChBox" style="display:none"><div class="etl" style="color:var(--ok)">Monnaie à rendre</div><div class="echv" id="eChV">0,00 €</div></div>
       <button class="pay-scan" id="espScan" onclick="ouvrirScanner()"></button>
       <button class="btn btn-q" onclick="ss('s-cai')">← Retour au panier</button>
@@ -650,13 +654,14 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <button class="nk bill" onclick="setBillet(10)">10 €</button>
         <button class="nk bill" onclick="setBillet(20)">20 €</button>
         <button class="nk bill" onclick="setBillet(50)">50 €</button>
-        <button class="nk bill exact" onclick="setExact()">Exact</button>
+        <button class="nk bill" onclick="setBillet(100)">100 €</button>
+        <button class="nk bill exact" onclick="setExact()">Compte<br>juste</button>
       </div>
       <div class="np">
         <button class="nk" onclick="nk('1')">1</button><button class="nk" onclick="nk('2')">2</button><button class="nk" onclick="nk('3')">3</button>
         <button class="nk" onclick="nk('4')">4</button><button class="nk" onclick="nk('5')">5</button><button class="nk" onclick="nk('6')">6</button>
         <button class="nk" onclick="nk('7')">7</button><button class="nk" onclick="nk('8')">8</button><button class="nk" onclick="nk('9')">9</button>
-        <button class="nk" onclick="nk('0')">0</button><button class="nk" onclick="nk('00')">00</button><button class="nk" onclick="nkDel()" aria-label="Effacer">⌫</button>
+        <button class="nk" onclick="nk('0')">0</button><button class="nk" onclick="nkDel()" aria-label="Effacer un chiffre">⌫</button><button class="nk" style="font-size:18px" onclick="espEffacer()">Effacer</button>
         <button class="nkok" id="nkOk" onclick="valEsp()" disabled>✓ Monnaie rendue — vente suivante</button>
       </div>
     </div>
@@ -675,6 +680,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
     </div>
     <div class="cb-r">
       <button class="pay-scan" id="cbScan" onclick="ouvrirScanner()"></button>
+      <div class="alerte" id="cbNew" style="display:none"></div>
       <div class="cb-q">Le terminal affiche…</div>
       <button class="cb-yes" id="cbYes" onclick="cbAccepte()">✅ ACCEPTÉ<small>La vente est enregistrée</small></button>
       <button class="cb-no" onclick="cbRefuse()">✕ Refusé ou annulé — retour au panier</button>
@@ -691,7 +697,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
   </div>
   <div class="cols three">
     <div class="col">
-      <div class="card"><div class="card-t">Résultats session</div>
+      <div class="card"><div class="card-t">Résultats du match</div>
         <div class="rkpis">
           <div><div class="rkv" id="rCA">0 €</div><div class="rkl">Total vendu</div></div>
           <div><div class="rkv" id="rTx">0</div><div class="rkl">Ventes</div></div>
@@ -699,7 +705,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         </div>
       </div>
       <div class="card"><div class="card-t">🧾 Remise de caisse</div><div id="rModes"></div>
-        <div class="esphigh" id="espHigh"><div class="esphl">💵 ESPÈCES À REMETTRE</div><div class="esphv" id="espHV">0 €</div></div>
+        <div class="esphigh" id="espHigh"><div class="esphl">💵 TIROIR À REMETTRE<br><span style="font-size:14px;font-weight:700" id="espDet"></span></div><div class="esphv" id="espHV">0 €</div></div>
       </div>
       <button class="btn btn-err btn-big w100" onclick="ouvrirCloture()">🏁 Clôturer ce match</button>
       <button class="btn btn-s w100" onclick="ss('s-cai')">Continuer les ventes</button>
@@ -719,7 +725,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
   <div class="cols">
     <div class="col">
       <div class="card">
-        <div class="card-t">📡 Pilotage live &amp; billets</div>
+        <div class="card-t">📡 Envoi en direct &amp; billets</div>
         <div class="state-line" id="pilMatchState">Aucun match chargé.</div>
         <button class="btn btn-g w100" style="margin-top:10px" onclick="chargerMatch()">🎫 Charger le match (wifi)</button>
         <div class="hint">Récupère le match choisi au tableau de bord et la liste des billets : le scan fonctionne ensuite hors ligne.</div>
@@ -750,6 +756,11 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <button class="btn btn-s w100" style="margin-top:10px" onclick="syncCat()">↓ Mettre à jour le catalogue, les abonnés et les retraits</button>
       </div>
       <div class="card">
+        <div class="card-t">Contact affiché aux bénévoles</div>
+        <input id="pilContactInput" class="inp" placeholder="Nom — 06 XX XX XX XX">
+        <button class="btn btn-s w100" style="margin-top:10px" onclick="saveContact()">Enregistrer</button>
+      </div>
+      <div class="card">
         <div class="card-t">Paramètres CRM</div>
         <label class="lbl" for="synUrl">URL Apps Script (CRM Boutique)</label>
         <input class="inp" id="synUrl" type="url" placeholder="https://script.google.com/macros/s/...">
@@ -765,10 +776,10 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 <!-- ══ ONBOARDING ══ -->
 <div id="s-ob" class="screen">
   <div class="obwrap">
-    <div class="obsl on" id="ob0"><div class="obico">🛒</div><div><div class="obtit">Touche un article</div><div class="obtxt"><strong>Il s'ajoute au panier à droite.</strong><br>+ et − pour changer la quantité.</div></div></div>
-    <div class="obsl" id="ob1"><div class="obico">🎫</div><div><div class="obtit">Scanne le billet du client</div><div class="obtxt">Bouton <strong>« Scanner le billet »</strong> au-dessus du panier.<br>Ça marche même sans wifi. Pas de billet ? Vends normalement.</div></div></div>
-    <div class="obsl" id="ob2"><div class="obico">💵</div><div><div class="obtit">Espèces → tape le billet</div><div class="obtxt">Le client donne <strong>50 € ?</strong><br>Touche <strong>50 €</strong> → la monnaie s'affiche.</div></div></div>
-    <div class="obsl" id="ob3"><div class="obico">↩</div><div><div class="obtit">Erreur ? Bouton rouge !</div><div class="obtxt">Après chaque vente, le bouton rouge<br><strong>« ↩ Annuler »</strong> reste visible <strong>30 secondes</strong>.</div></div></div>
+    <div class="obsl on" id="ob0"><div class="obico">🎫</div><div><div class="obtit">1. « Vous avez votre billet ? »</div><div class="obtxt">Scanne-le <strong>avant d'encaisser</strong> : le prix baisse.<br>Pas de billet ? Vends normalement.</div></div></div>
+    <div class="obsl" id="ob1"><div class="obico">🛒</div><div><div class="obtit">2. Touche les articles</div><div class="obtxt"><strong>Une touche = un article.</strong><br>+ et − dans le panier pour corriger.</div></div></div>
+    <div class="obsl" id="ob2"><div class="obico">💳</div><div><div class="obtit">3. Encaisse</div><div class="obtxt"><strong>CB</strong> : tape le montant sur le terminal, attends <strong>ACCEPTÉ</strong>.<br><strong>Espèces</strong> : touche chaque billet reçu, rends la monnaie affichée.</div></div></div>
+    <div class="obsl" id="ob3"><div class="obico">🆘</div><div><div class="obtit">Une erreur ? Pas de panique</div><div class="obtxt">Le bouton rouge <strong>« Annuler la vente »</strong> reste 30 secondes.<br>Pour toute question : touche <strong>« ? »</strong> en haut, le numéro à appeler est là.</div></div></div>
     <div class="obfoot">
       <button class="btn btn-q" onclick="obSkip()">Passer le tutoriel →</button>
       <div class="obdots"><div class="odd on"></div><div class="odd"></div><div class="odd"></div><div class="odd"></div></div>
@@ -778,32 +789,63 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 </div>
 
 <!-- ══ FENÊTRES ══ -->
+<div class="ov" id="ov-plus">
+  <div class="sheet">
+    <div class="stitle">⋯ Plus</div>
+    <div class="plus-l">
+      <button onclick="fermerPlus();showHistorique()">🕐 Dernières ventes<br>ou erreur à signaler</button>
+      <button onclick="fermerPlus();articleLibre()">➕ Article absent<br>de la liste</button>
+      <button onclick="fermerPlus();confirmerVider()">🗑 Vider le panier</button>
+      <button onclick="fermerPlus();ouvrirRelais()">👤 Changer de bénévole</button>
+      <button id="btnCourses2" onclick="fermerPlus();ouvrirCourses()"></button>
+      <button id="btnReassort" onclick="fermerPlus();ouvrirReassort()"></button>
+    </div>
+    <button class="btn btn-q w100" onclick="fermerPlus()">Fermer</button>
+  </div>
+</div>
+
+<div class="ov" id="ov-relais">
+  <div class="sheet">
+    <div class="stitle">👤 Changer de bénévole</div>
+    <div><label class="lbl" for="relNom">Qui prend la caisse ?</label><input class="inp" id="relNom" placeholder="Prénom" autocomplete="off"></div>
+    <div><label class="lbl" for="relNote">Un mot à lui laisser (facultatif)</label><input class="inp" id="relNote" placeholder="ex : plus de maillot M au stand" autocomplete="off"></div>
+    <button class="btn btn-p btn-big w100" onclick="validerRelais()">Passer la caisse</button>
+    <button class="btn btn-q w100" onclick="$('ov-relais').classList.remove('on')">Annuler</button>
+  </div>
+</div>
+
+<div class="ov" id="ov-dem">
+  <div class="sheet center">
+    <div class="stitle" id="demT"></div>
+    <div id="demX" style="font-size:18px;line-height:1.5;font-weight:600"></div>
+    <button class="btn btn-err btn-big w100" id="demO" onclick="demRep(true)"></button>
+    <button class="btn btn-p btn-big w100" id="demN" onclick="demRep(false)"></button>
+  </div>
+</div>
+
 <div class="ov" id="ov-cloture">
   <div class="sheet wide">
     <div class="stitle">🏁 Clôturer le match</div>
     <div class="sheet-cols">
       <div style="display:flex;flex-direction:column;gap:12px">
         <div id="cloCourses" style="display:none"></div>
-        <div class="esphigh" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px">
-          <div class="esphl">ÉTAPE 1 — ESPÈCES ENCAISSÉES (hors fond de caisse)</div>
-          <div class="esphv" id="cloEsp">0 €</div>
-          <div style="font-size:13px;font-weight:600" id="cloEspSub">Le tiroir doit contenir ce montant + le fond de caisse de 30 €. Compte tout le tiroir ci-dessous, puis remets-le au responsable sous enveloppe (GP ou VIP).</div>
-        </div>
         <div class="card" style="box-shadow:none;background:var(--surface-2)" id="cloCtl">
-          <div class="card-t">Contrôle de caisse (ticket de fin du terminal + comptage du tiroir)</div>
+          <div class="card-t"><span class="stepn">1</span> Compte la caisse</div>
+          <div class="esphigh" style="margin:0 0 6px"><div class="esphl">Le tiroir doit contenir<br><span style="font-size:14px;font-weight:700" id="cloEspSub"></span></div><div class="esphv" id="cloEsp">0 €</div></div>
           <div id="cloCtlRows"></div>
-          <div class="hint" style="margin-top:6px">Laisse vide si tu n'as pas le ticket : le responsable le saisira. Écart = compté − tablette (+ = trop encaissé, − = manque).</div>
-        </div>
-        <div class="card" style="box-shadow:none;background:var(--surface-2)">
-          <div class="card-t">Étape 3 — Avant de partir</div>
-          <div style="font-size:15px;line-height:1.9">☐ Espèces remises au responsable<br>☐ Tablette reposée à sa place<br>☐ Invendus rangés dans les cartons</div>
+          <div class="hint">Pas de ticket CB ? Laisse la case CB vide, le responsable la remplira.</div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
-        <label class="lbl" for="cloNote">Étape 2 — Note pour le prochain bénévole</label>
-        <textarea class="inp" id="cloNote" style="height:150px" placeholder="Ex : il reste peu de maillots L. Terminal CB HS en 2e mi-temps…"></textarea>
-        <div class="hint" style="margin-top:0">Optionnel mais très utile pour le suivant</div>
-        <button class="btn btn-err btn-big w100" onclick="cloSess()">Confirmer la clôture →</button>
+        <div class="card-t" style="margin:0"><span class="stepn">2</span> Un mot pour le prochain bénévole (facultatif)</div>
+        <textarea class="inp" id="cloNote" style="height:88px" placeholder="Ex : il reste peu de maillots L."></textarea>
+        <div class="card-t" style="margin:4px 0 0"><span class="stepn">3</span> Avant de partir</div>
+        <div>
+          <label class="coche"><input type="checkbox" class="cloCk"> <span>Tout le tiroir remis au responsable, sous enveloppe <span id="cloEnv"></span></span></label>
+          <label class="coche"><input type="checkbox" class="cloCk"> Invendus rangés dans les cartons</label>
+          <label class="coche"><input type="checkbox" class="cloCk"> Tablette rendue</label>
+        </div>
+        <button class="btn btn-err btn-big w100" onclick="verifierCloture()">Confirmer la clôture →</button>
         <button class="btn btn-q w100" onclick="document.getElementById('ov-cloture').classList.remove('on')">Annuler</button>
       </div>
     </div>
@@ -818,8 +860,8 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="card-t">La règle des 3 — à chaque client</div>
         <div class="regle"><span class="stepn">1</span><div><b>« Vous avez votre billet ? »</b><br><span>Scanne son QR code. Pas de billet ? On vend quand même.</span></div></div>
         <div class="regle"><span class="stepn">2</span><div><b>Touche les articles</b><br><span>Une touche = un article. Erreur ? « − » dans le panier.</span></div></div>
-        <div class="regle"><span class="stepn">3</span><div><b>Encaisse</b><br><span>💳 CB : tape le montant affiché sur le terminal, puis « ACCEPTÉ » seulement s'il l'affiche.<br>💵 Espèces : touche le billet reçu, rends la monnaie affichée.<br>🎁 Offert : choisis le motif.</span></div></div>
-        <div class="state-line" style="margin-top:8px">Une erreur ? « ↩ Annuler la vente » reste 30 s à l'écran.</div>
+        <div class="regle"><span class="stepn">3</span><div><b>Encaisse</b><br><span>💳 CB : tape le montant sur le terminal, attends « ACCEPTÉ ».<br>💵 Espèces : touche chaque billet reçu, rends la monnaie affichée.<br>🎁 Offert : choisis le motif.</span></div></div>
+        <div class="state-line" style="margin-top:8px">Une erreur ? Bouton rouge pendant 30 s. Besoin d'aide ? « ? » en haut.</div>
         <div id="briNote" class="note-box" style="display:none">
           <div class="nb-t">Note du bénévole précédent</div>
           <div class="nb-x" id="briNoteTxt"></div>
@@ -867,7 +909,8 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 <div class="ov" id="ov-histo">
   <div class="sheet">
     <div class="stitle">🕐 Dernières ventes</div>
-    <div id="histoList"></div>
+    <div class="state-line" id="histoAide"></div>
+    <div id="histoList" class="scroll" style="max-height:52dvh"></div>
     <button class="btn btn-p w100" onclick="document.getElementById('ov-histo').classList.remove('on')">Fermer</button>
   </div>
 </div>
@@ -898,7 +941,8 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
     <div class="big-ico">🏠</div>
     <div class="stitle">Retourner à l'accueil ?</div>
     <div class="c-ok" style="font-size:15px;font-weight:800">✓ Toutes tes ventes sont sauvegardées</div>
-    <div class="c-mut" style="font-size:14px">Tu pourras reprendre cette session depuis l'accueil.</div>
+    <div class="alerte" id="quitPan" style="display:none"></div>
+    <div class="c-mut" style="font-size:15px">Tu pourras reprendre ce match depuis l'accueil.</div>
     <button class="btn btn-p w100" onclick="goHome()">Retourner à l'accueil</button>
     <button class="btn btn-q w100" onclick="document.getElementById('ov-quitter').classList.remove('on')">Rester sur la caisse</button>
   </div>
@@ -906,17 +950,18 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
 
 <div class="ov" id="ov-help">
   <div class="sheet wide">
-    <div class="stitle">💡 Guide rapide</div>
+    <div class="stitle">💡 Aide</div>
+    <div class="sos2">Un problème ? Appelle depuis ton téléphone :<b id="helpContact"></b></div>
     <div class="sheet-cols">
       <div>
         <div class="list-row"><span><b>Ajouter un article</b><br><span class="c-mut">Toucher une carte produit. Chaque toucher = +1.</span></span></div>
         <div class="list-row"><span><b>Modifier la quantité</b><br><span class="c-mut">Boutons + et − dans le panier à droite.</span></span></div>
-        <div class="list-row"><span><b>Scanner le billet</b><br><span class="c-mut">Au début, ou pendant que le client paie (le bouton est aussi sur l'écran de paiement). Sans billet, on vend quand même.</span></span></div>
+        <div class="list-row"><span><b>Scanner le billet</b><br><span class="c-mut">Avant d'encaisser : le prix peut baisser. Sans billet, on vend quand même.</span></span></div>
       </div>
       <div>
         <div class="list-row"><span><b>CB</b><br><span class="c-mut">Tape le montant affiché sur le terminal. « ACCEPTÉ » uniquement si le terminal l'affiche, sinon « Refusé ».</span></span></div>
-        <div class="list-row"><span><b>Espèces</b><br><span class="c-mut">Toucher le billet donné → la monnaie s'affiche.</span></span></div>
-        <div class="list-row"><span><b>Annuler une vente</b><br><span class="c-mut">Bouton rouge « ↩ Annuler » pendant 30 secondes.</span></span></div>
+        <div class="list-row"><span><b>Espèces</b><br><span class="c-mut">Toucher chaque billet reçu : ils s'additionnent, puis la monnaie s'affiche.</span></span></div>
+        <div class="list-row"><span><b>Annuler une vente</b><br><span class="c-mut">Bouton rouge pendant 30 secondes. Payée par CB : annuler aussi sur le terminal. Après : ⋯ Plus → Dernières ventes → Signaler.</span></span></div>
         <div class="list-row"><span><b>Fin de match</b><br><span class="c-mut">🏁 FIN → Récap → « Clôturer ce match ».</span></span></div>
       </div>
     </div>
@@ -1087,7 +1132,9 @@ async function fetchJSON(url,opt,ms){
   catch(e){if(e&&e.name==='AbortError')throw new Error('délai dépassé ('+Math.round(ms/1000)+' s)');throw e;}
   finally{clearTimeout(tmo);}
 }
-const ss=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');if(id==='s-pilotage')rPilotage();};
+const ss=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');if(id==='s-pilotage')rPilotage();if(id==='s-syn')$('pilContactInput').value=CFG.contact_urgence||'';majUndo();};
+// « Annuler » vise la vente précédente : visible seulement en caisse, panier vide, jamais pendant l'encaissement du client suivant
+function majUndo(){const b=$('undo');if(b)b.classList.toggle('on',!!(b._g&&b._t>0&&$('s-cai').classList.contains('on')&&!Object.keys(pan).length));}
 let _tt;const toast=(m,d=2800)=>{const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>e.classList.remove('show'),d)};
 
 // ── DÉMARRAGE ─────────────────────────────────
@@ -1174,8 +1221,8 @@ function obNext(){
   sl[obSt].classList.add('on');dd[obSt].classList.add('on');
   $('obCta').textContent=obSt===OB_TOTAL-1?'C\'est parti !':'Suivant →';
 }
-function obSkip(){ss('s-cai');}
-function showHelp(){$('ov-help').classList.add('on')}
+function obSkip(){ss('s-cai');if(sess&&sess._bri){sess._bri=0;$('ov-briefing').classList.add('on');}}
+function showHelp(){$('helpContact').textContent=CFG.contact_urgence||'le responsable de la boutique';$('ov-help').classList.add('on')}
 function closeHelp(){$('ov-help').classList.remove('on')}
 
 // ── CONFIG ────────────────────────────────────
@@ -1263,7 +1310,7 @@ async function hCta(){
 }
 async function rHome(){
   $('hSai').textContent=(CFG.boutique_nom||'')+' · saison '+(CFG.saison||'—')+' · version '+APP_VERSION;
-  $('hBdg').textContent=CFG.boutique_id||'B?';
+  $('hBdg').textContent=nomPt(CFG.boutique_id)||'?';
   const sc=saisonCourante(),sw=$('saisonWarn');
   if(CFG.saison&&CFG.saison!==sc){$('saisonTxt').textContent='La tablette est réglée sur la saison '+CFG.saison+'. Nous sommes en '+sc+'.';sw.style.display='flex';}else sw.style.display='none';
   const sessions=await dAll('sessions'),ventes=await dAll('ventes');
@@ -1388,6 +1435,7 @@ async function createSess(){
   if(CFG.tpe){delete CFG.tpe;await dPut('config',{...CFG,id:'main',key:'main'});}   // 25/11 : chaque session repart sur le terminal du stand
   closeNM();
   await _prepSess(s.id);
+  $('ov-briefing').classList.remove('on');sess._bri=1;   // le tutoriel d'abord, le briefing (stock, note) ensuite
   obSt=0;
   document.querySelectorAll('.obsl').forEach((sl,i)=>sl.classList.toggle('on',i===0));
   document.querySelectorAll('.odd').forEach((d,i)=>d.classList.toggle('on',i===0));
@@ -1415,7 +1463,7 @@ async function afficherBriefing(){
   const el=$('briStock');
   el.innerHTML=prods.length?triProduits(prods.filter(p=>p.actif!==false)).map(p=>{
     const st=stockOf(p),cl=st===0?'c-err':st<=3?'c-warn':'c-ok',w=st===0?' · RUPTURE':st<=3?' · bientôt épuisé':'';
-    return '<div class="list-row"><span>'+esc(p.nom)+'<span class="'+cl+'" style="font-size:12px;font-weight:800">'+w+'</span></span><b class="'+cl+'">'+st+'</b></div>';
+    return '<div class="list-row"><span>'+esc(p.nom)+'<span class="'+cl+'" style="font-size:14px;font-weight:800">'+w+'</span></span><b class="'+cl+'">'+st+'</b></div>';
   }).join(''):'<div class="empty">Catalogue non chargé — synchronise depuis Sheets</div>';
   const sessions=await dAll('sessions');
   const lastNote=sessions.filter(s=>s.id!==sess.id&&s.note_transmission&&s.statut==='clos').sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -1424,7 +1472,7 @@ async function afficherBriefing(){
   const bp=$('briPil');
   if(PIL.match&&sess.tickie_event_id){bp.className='state-line ok';bp.textContent='🎫 Billets du match en mémoire ('+Object.keys(PIL.billets||{}).length+') : le scan fonctionne hors ligne.';}
   else if(PIL.url){bp.className='state-line wait';bp.textContent='🎫 Match Tickie non chargé pour cette date : les billets scannés seront vérifiés au retour du wifi.';}
-  else{bp.className='state-line';bp.textContent='Pilotage live non configuré : la caisse fonctionne normalement.';}
+  else{bp.className='hidden';bp.textContent='';}
   $('ov-briefing').classList.add('on');
 }
 async function ouvrirSess(id){await _prepSess(id);ss('s-cai');}
@@ -1432,8 +1480,8 @@ async function ouvrirSess(id){await _prepSess(id);ss('s-cai');}
 // ── CAISSE ────────────────────────────────────
 function rCai(){
   $('caiMat').textContent=sess.match_label+(sess.benevole?' · '+sess.benevole:'');
-  $('caiDat').textContent=sess.date+(sess.heure?' · '+sess.heure:'')+' · '+(CFG.boutique_nom||'');
-  $('caiBdg').textContent=CFG.boutique_id||'B?';rRetSyn();
+  $('caiDat').textContent=String(sess.date).split('-').reverse().join('/')+(sess.heure?' · '+sess.heure:'')+' · '+(CFG.boutique_nom||'');
+  $('caiBdg').textContent=nomPt(CFG.boutique_id)||'?';rRetSyn();
   $('btnReassort').textContent='📦 Recevoir de '+nomPt(autreB());
   rCatBar();rGrid();rPan();rBand();rCourses();
 }
@@ -1448,11 +1496,11 @@ function rGrid(){
   const tuile=p=>{
     const ici=stockOf(p),au=stockAutreEst(p),tot=stockTotal(p),gp=ici<=0&&(au===null||au>0),rupt=ici<=0&&!gp,low=ici>0&&ici<=3,t=tailleOf(p),q=qtePan(p.id),kid=estEnfant(p);
     const main=t?libTaille(p):p.nom,long=!t,sub=t?sousLibTaille(p):'',acc=accentOf(p);
-    return '<button class="ptile'+(rupt?' rupt':'')+(gp?' gp':'')+(q?' incart':'')+(kid?' kid':'')+'" style="--acc:'+acc+'" data-id="'+esc(p.id)+'" aria-label="'+esc(p.nom)+(kid?' (enfant)':'')+', '+fmtP(p.prix_vente)+(gp?', à chercher en '+nomPt(autreB()):'')+'">'+
-      (q?'<span class="pt-qty">'+q+'</span>':(rupt?'<span class="pt-flag">RUPTURE</span>':gp?'<span class="pt-flag gp">🏃 '+nomPt(autreB())+'</span>':''))+
+    return '<button class="ptile'+(rupt&&!q?' rupt':'')+(gp?' gp':'')+(q?' incart':'')+(kid?' kid':'')+'" style="--acc:'+acc+'" data-id="'+esc(p.id)+'" aria-label="'+esc(p.nom)+(kid?' (enfant)':'')+', '+fmtP(p.prix_vente)+(gp?', à chercher en '+nomPt(autreB()):'')+'">'+
+      (q?'<span class="pt-qty">'+q+'</span>':(gp?'<span class="pt-flag gp">🏃 '+nomPt(autreB())+'</span>':''))+
       '<span class="pt-in"><span class="pt-main'+(long?' long':'')+'">'+esc(main)+'</span>'+(sub?'<span class="pt-sub">'+esc(sub)+'</span>':'')+
       '<span class="pt-foot"><span class="pt-price">'+fmtP(p.prix_vente)+'</span>'+
-      (rupt?'<span class="pt-stock out">épuisé</span>'
+      (rupt?(q?'<span class="pt-stock">dernier, au panier</span>':'<span class="pt-stock out">épuisé</span>')
         :gp?'<span class="pt-stock gp">'+(au===null?'à chercher en '+nomPt(autreB()):'0 ici · '+au+' en '+nomPt(autreB()))+'</span>'
         :'<span class="pt-stock'+(low?' low':'')+'">'+(au===null?(low?'plus que '+ici:'stock '+ici):'ici '+ici+' · '+au+' '+nomPt(autreB()))+'</span>')+'</span></span></button>';
   };
@@ -1494,6 +1542,7 @@ function ajoutPan(p,src){
   if(!src)p.ss=(stockOf(p)||0)-1;
   if(navigator.vibrate)navigator.vibrate(30);
   rGrid();rPan();
+  const L=$('pItems').children,n=Object.keys(pan).indexOf(k);if(L[n]&&L[n].scrollIntoView)L[n].scrollIntoView({block:'nearest'});   // l'article ajouté reste visible
 }
 // 23/11/2026 : article absent du catalogue (ex. bonnet pas encore créé, prix d'étiquette différent).
 // La vente part au CRM comme les autres (chiffre d'affaires, paiement) ; le stock n'est pas touché :
@@ -1681,9 +1730,13 @@ setInterval(()=>envoyerRemisesBen(true),60000);
 // Si le panier est déjà sur l'écran CB ou Espèces quand on scanne / retire la carte : on recalcule le montant
 function majPaiementEnCours(){
   if(!pendV||pendV.mode==='Offert')return;
-  const T=totaux(pendV.items,billet);pendV.tot=T.net;pendV.T=T;
+  const avant=pendV.T?pendV.tot:null,T=totaux(pendV.items,billet);pendV.tot=T.net;pendV.T=T;
   if(pendV.mode==='CB'){
     $('cbAmt').textContent=fmt(T.net);
+    const chg=avant!==null&&Math.abs(avant-T.net)>0.004,nw=$('cbNew');
+    if(avant===null)nw.style.display='none';
+    if(chg){nw.innerHTML='Nouveau montant : '+fmt(T.net)+'<br>Si tu avais déjà tapé '+fmt(avant)+', annule sur le terminal et retape.';nw.style.display='block';
+      const y=$('cbYes');y.disabled=true;setTimeout(()=>{y.disabled=false;},2500);}
     $('cbItems').innerHTML=T.lignes.map(i=>'<div><span>'+(i.src?'🏃 ':'')+esc(i.nom)+' ×'+i.qty+'</span><span>'+fmt(i.brut)+'</span></div>').join('')
       +(T.nbPacks?'<div><span>📦 '+esc(T.nomPack)+(T.nbPacks>1?' ×'+T.nbPacks:'')+'</span><span>−'+fmt(T.remPack)+'</span></div>':'')
       +(T.remTaux>0?'<div><span>'+libRemise(T.typ)+'</span><span>−'+fmt(T.remTaux)+'</span></div>':'');
@@ -1694,7 +1747,7 @@ function majPaiementEnCours(){
 }
 function rPan(){
   const items=Object.values(pan),T=totaux(items,billet),tot=T.net,cnt=items.reduce((s,i)=>s+i.qty,0);
-  $('pBdg').textContent=cnt;$('pTot').textContent=fmt(tot);
+  majUndo();$('pBdg').textContent=cnt;$('pTot').textContent=fmt(tot);
   const pr=$('pRem');pr.innerHTML=htmlRemise(T);pr.style.display=T.remise>0?'block':'none';
   $('scanZone').innerHTML=billet
     ?(billet.ben
@@ -1728,16 +1781,22 @@ async function rPilBand(){
 }
 function confirmerVider(){$('ov-vider').classList.add('on');}
 function viderConfirme(){$('ov-vider').classList.remove('on');viderPan();}
-function demanderQuitter(){$('ov-quitter').classList.add('on');}
+function demanderQuitter(){const n=Object.values(pan).reduce((s,i)=>s+i.qty,0);$('quitPan').style.display=n?'block':'none';$('quitPan').textContent='Attention : le panier en cours ('+n+' article'+(n>1?'s':'')+') sera vidé.';$('ov-quitter').classList.add('on');}
 function viderPan(){Object.values(pan).forEach(i=>{if(i.src)return;const p=prods.find(x=>x.id===i.id);if(p)p.ss=(stockOf(p)||0)+i.qty;});pan={};billet=null;rPan();rGrid();}
 
+async function signalerVente(id){
+  const v=(await dAll('ventes')).find(x=>x.id===id);if(!v)return;
+  v.signalee=new Date().toISOString();await dPut('ventes',v);showHistorique();toast('Erreur notée pour le responsable');
+}
 async function showHistorique(){
   const all=(await dAll('ventes')).filter(v=>v.session_id===sess.id);
   const rec=[...all].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,8);
+  const ct=CFG.contact_urgence;
+  $('histoAide').innerHTML='Une erreur, trop tard pour annuler ? Touche « Signaler » : elle sera notée pour le responsable.'+(ct?' Urgent : '+esc(ct)+'.':'');
   $('histoList').innerHTML=rec.length?rec.map(v=>{
     const t=v.timestamp?new Date(v.timestamp).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
     const ico=v.mode_paiement==='CB'?'💳':v.mode_paiement==='Espèces'?'💵':'🎁';
-    return '<div class="list-row"><span><b>'+esc(v.produit_nom)+'</b><br><span class="c-mut" style="font-size:13px">'+t+' · ×'+v.quantite+' · '+ico+' '+esc(v.mode_paiement)+(v.barcode||v.ticket_id?' · 🎫':'')+'</span></span><b>'+fmt(v.ca_ligne)+'</b></div>';
+    return '<div class="list-row"><span><b>'+esc(v.produit_nom)+'</b><br><span class="c-mut" style="font-size:13px">'+t+' · ×'+v.quantite+' · '+ico+' '+esc(v.mode_paiement)+(v.barcode||v.ticket_id?' · 🎫':'')+'</span></span><span style="display:flex;align-items:center;gap:12px"><b>'+fmt(v.ca_ligne)+'</b>'+(v.signalee?'<b class="c-warn">Signalée ✓</b>':'<button class="btn btn-s" style="height:48px" onclick="signalerVente(\''+esc(v.id)+'\')">Signaler</button>')+'</span></div>';
   }).join(''):'<div class="empty">Aucune vente pour l\'instant</div>';
   $('ov-histo').classList.add('on');
 }
@@ -1766,7 +1825,7 @@ function rPayScan(){
     if(billet&&billet.ben){el.className='pay-scan ok';el.innerHTML='🤝 Bénévole'+(billet.prenom?' · '+esc(billet.prenom):'')+' · −'+Math.round(tauxRemise(billet)*100)+' % déduits';}
     else if(billet&&billet.abo){el.className='pay-scan ok';el.innerHTML='⭐ Abonné'+(billet.prenom?' · '+esc(billet.prenom):'')+' · −'+Math.round(tauxRemise(billet)*100)+' % déduits';}
     else if(billet){el.className='pay-scan ok';el.innerHTML='🎫 Billet relié'+(billet.tarif?' · '+esc(billet.tarif):'')+(billet.prenom?' · '+esc(billet.prenom):'')+(tauxRemise(billet)>0?' · −'+Math.round(tauxRemise(billet)*100)+' % déduits':'');}
-    else{el.className='pay-scan';el.innerHTML='🎫 Pendant qu\'il paie : scanner son billet (−5 %), sa carte abonné (−10 %) ou son accréditation bénévole';}
+    else{el.className='pay-scan';el.innerHTML='🎫 Billet, carte abonné ou bénévole ? Scanne AVANT d\'encaisser : le prix change';}
   });
 }
 function cbAccepte(){if(!pendV||$('cbYes').disabled)return;enregistrerVente();}
@@ -1775,24 +1834,29 @@ function offrir(motif){if(!pendV)return;pendV.motif=motif;$('ov-offert').classLi
 function ouvrirEsp(){
   const items=Object.values(pan);if(!items.length){toast('Panier vide');return;}
   const tot=items.reduce((s,i)=>s+i.prix_vente*i.qty,0);
-  espCts=0;pendV={mode:'Espèces',tot,items:items.map(i=>({...i})),monnaie:0};
-  majPaiementEnCours();$('eGv').textContent='—';$('eGv').className='egv';
+  espCts=0;espBil=[];pendV={mode:'Espèces',tot,items:items.map(i=>({...i})),monnaie:0};
+  majPaiementEnCours();$('eGv').textContent='—';$('eGv').className='egv';$('eDet').textContent='';$('eManque').style.display='none';
   $('eChBox').style.display='none';$('nkOk').disabled=true;
   rPayScan();ss('s-esp');
 }
 // espCts = centimes ; saisie en euros entiers
-function setBillet(eur){espCts=eur*100;mEsp();}
-function setExact(){if(!pendV)return;espCts=Math.round(pendV.tot*100);mEsp();}
-function nk(v){const s=Math.round(espCts/100).toString();if(s.length>=4)return;espCts=(parseInt((espCts?s:'')+v,10)||0)*100;mEsp();}
-function nkDel(){const s=Math.round(espCts/100).toString();espCts=s.length>1?parseInt(s.slice(0,-1),10)*100:0;mEsp();}
+// Billets : ils s'additionnent (50 puis 20 = 70). Le clavier, lui, repart de zéro après un billet.
+let espBil=[];
+function setBillet(eur){if(!espBil.length)espCts=0;espBil.push(eur);espCts+=eur*100;mEsp();}
+function espEffacer(){espBil=[];espCts=0;mEsp();}
+function setExact(){if(!pendV)return;espBil=[];espCts=Math.round(pendV.tot*100);mEsp();}
+function nk(v){if(espBil.length){espBil=[];espCts=0;}const s=Math.round(espCts/100).toString();if(s.length>=4)return;espCts=(parseInt((espCts?s:'')+v,10)||0)*100;mEsp();}
+function nkDel(){if(espBil.length){espCts-=espBil.pop()*100;mEsp();return;}const s=Math.round(espCts/100).toString();espCts=s.length>1?parseInt(s.slice(0,-1),10)*100:0;mEsp();}
 function mEsp(){
   const totC=Math.round(pendV.tot*100),giv=espCts;
-  const ge=$('eGv'),cb=$('eChBox'),cv=$('eChV'),ok=$('nkOk');
+  const ge=$('eGv'),cb=$('eChBox'),cv=$('eChV'),ok=$('nkOk'),mq=$('eManque');
+  $('eDet').textContent=espBil.length>1?espBil.join(' + ')+' €':'';mq.style.display='none';
   if(!giv){ge.textContent='—';ge.className='egv';cb.style.display='none';ok.disabled=true;return;}
-  ge.textContent=fmt(giv/100);
+  ge.textContent=fmt(giv/100);ge.className='egv';
   const ch=giv-totC;
-  if(ch<0){ge.className='egv err';cb.style.display='none';ok.disabled=true;}
-  else{ge.className='egv';cb.style.display='block';cv.textContent=fmt(ch/100);pendV.monnaie=ch/100;ok.disabled=false;}
+  if(ch<0){cb.style.display='none';ok.disabled=true;mq.textContent='Il manque '+fmt(-ch/100)+' : touche le billet suivant.';mq.style.display='block';}
+  else if(ch>20000){cb.style.display='none';ok.disabled=true;mq.textContent='Montant reçu trop grand : touche « Effacer » et recommence.';mq.style.display='block';}
+  else{cb.style.display='block';cv.textContent=fmt(ch/100);pendV.monnaie=ch/100;ok.disabled=false;}
 }
 function valEsp(){if(!pendV||pendV.monnaie<0||$('nkOk').disabled)return;enregistrerVente();}
 // Enregistre la vente et revient directement à la caisse (pas d'écran intermédiaire)
@@ -1841,13 +1905,29 @@ async function enregistrerVente(){
 // ── ANNULATION ────────────────────────────────
 function showUndo(grp){
   const btn=$('undo'),tt=$('undoT');
-  let s=30;btn.classList.add('on');clearInterval(undoIv);tt.textContent=s;
-  undoIv=setInterval(()=>{s--;tt.textContent=s;if(s<=0){clearInterval(undoIv);btn.classList.remove('on');}},1000);
-  btn._g=grp;
+  btn._g=grp;btn._t=30;btn._m=derniere?derniere.tot:0;btn._cb=!!(derniere&&/CB/.test(derniere.lib));tt.textContent=30;
+  $('undoL').textContent='↩ Annuler la vente de '+fmt(btn._m);
+  clearInterval(undoIv);
+  undoIv=setInterval(()=>{btn._t--;tt.textContent=Math.max(0,btn._t);if(btn._t<=0){clearInterval(undoIv);if(_demA){demRep(false);toast('Trop tard pour annuler : Plus → Dernières ventes',5000);}}majUndo();},1000);
+  majUndo();
+}
+// Question claire avant un geste sur l'argent ; renvoie true si on confirme
+let _dem=null,_demA=false;
+function demander(titre,txt,oui,non){
+  if(_dem)demRep(false);
+  $('demT').textContent=titre;$('demX').innerHTML=txt;$('demO').textContent=oui;$('demN').textContent=non;$('ov-dem').classList.add('on');
+  return new Promise(ok=>{_dem=ok;});
+}
+function demRep(v){$('ov-dem').classList.remove('on');const f=_dem;_dem=null;_demA=false;if(f)f(v);}
+async function demanderAnnulation(){
+  const b=$('undo');if(!b._g||b._t<=0)return;
+  const g=b._g,q=demander('Annuler la vente de '+fmt(b._m)+' ?',b._cb?'💳 Payée par CB : annule <b>aussi</b> sur le terminal.<br>Puis reprends l\'article.':'Rends l\'argent au client et reprends l\'article.','Oui, annuler cette vente','Non, garder la vente');
+  _demA=true;
+  if(await q&&b._g===g)annuler();
 }
 async function annuler(){
   const btn=$('undo'),grp=btn._g;if(!grp)return;
-  clearInterval(undoIv);btn.classList.remove('on');btn._g=null;
+  clearInterval(undoIv);btn._g=null;btn._t=0;majUndo();
   const all=await dAll('ventes'),del=all.filter(v=>v.groupe===grp);let caU=0,off=false;
   for(const v of del){caU+=v.ca_ligne||0;off=v.mode_paiement==='Offert';const p=prods.find(x=>x.id===v.produit_id);if(p&&!v.a_chercher)p.ss=(stockOf(p)||0)+v.quantite;await dDel('ventes',v.id);}
   if(TRF.liste.some(t=>t.groupe===grp)){TRF.liste=TRF.liste.filter(t=>t.groupe!==grp);await dPut('config',TRF);rCourses();}
@@ -1861,7 +1941,7 @@ async function annuler(){
 // ── RÉCAP ─────────────────────────────────────
 async function showRecap(){
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
-  $('rTit').textContent=sess.match_label;$('rBdg').textContent=CFG.boutique_id;
+  $('rTit').textContent=sess.match_label;$('rBdg').textContent=nomPt(CFG.boutique_id);
   const vc=v.filter(x=>x.mode_paiement!=='Offert');
   const ca=vc.reduce((s,x)=>s+x.ca_ligne,0),nb=new Set(vc.map(x=>x.groupe||x.id)).size;
   $('rCA').textContent=fmtS(ca);$('rTx').textContent=nb;$('rMoy').textContent=nb>0?fmtS(ca/nb):'— €';
@@ -1871,7 +1951,7 @@ async function showRecap(){
   const mo={};v.filter(x=>x.mode_paiement==='Offert').forEach(x=>{const k=x.motif_offert||'Sans motif';mo[k]=(mo[k]||0)+x.quantite;});
   if(Object.keys(mo).length)$('rModes').innerHTML+='<div class="c-mut" style="font-size:13px;padding:6px 0 0">🎁 Offerts : '+Object.entries(mo).map(([k,n])=>esc(k)+' ×'+n).join(' · ')+'</div>';
   {const Tc=totauxCloture(v);if(Tc.tpe.length)$('rModes').innerHTML+='<div class="c-mut" style="font-size:13px;padding:6px 0 0">💳 CB par terminal : '+Tc.tpe.map(t=>esc(tpeLib(t.tpe))+' '+fmt(t.cb)+' ('+t.nb+')').join(' · ')+'</div>';}
-  const esp=modes['Espèces']||0;$('espHV').textContent=fmt(esp);$('espHigh').style.display=esp>0?'flex':'none';
+  const esp=modes['Espèces']||0;$('espHV').textContent=fmt(esp+FOND_CAISSE);$('espDet').textContent=fmt(esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('espHigh').style.display='flex';
   const pm={};vc.forEach(x=>{if(!pm[x.produit_nom])pm[x.produit_nom]={nb:0,ca:0};pm[x.produit_nom].nb+=x.quantite;pm[x.produit_nom].ca+=x.ca_ligne;});
   const top=Object.entries(pm).sort((a,b)=>b[1].ca-a[1].ca).slice(0,8);
   $('rProd').innerHTML=top.map(([n,val])=>'<div class="list-row"><span>'+esc(n)+' <span class="c-mut">×'+val.nb+'</span></span><b>'+fmtS(val.ca)+'</b></div>').join('')||'<div class="empty">Aucune vente</div>';
@@ -1884,12 +1964,12 @@ let _cloT=null;
 async function ouvrirCloture(){
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
   const T=_cloT=totauxCloture(v);
-  $('cloEsp').textContent=fmt(T.esp);
-  $('cloEspSub').textContent='Le tiroir doit contenir '+fmt(T.esp+FOND_CAISSE)+' ('+fmt(T.esp)+' + fond de '+FOND_CAISSE+' €). Compte tout le tiroir ci-dessous, puis remets-le au responsable sous enveloppe '+nomPt(CFG.boutique_id)+'.';
+  $('cloEsp').textContent=fmt(T.esp+FOND_CAISSE);
+  $('cloEspSub').textContent=fmt(T.esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('cloEnv').textContent=nomPt(CFG.boutique_id);document.querySelectorAll('.cloCk').forEach(x=>{x.checked=false;});
   const ligne=(id,lib,tab,ph)=>'<div class="ctl-row"><span>'+lib+'<br><b>tablette '+fmt(tab)+'</b></span><input id="'+id+'" inputmode="decimal" placeholder="'+ph+'" oninput="rCloEcarts()"><span class="ctl-ec" id="'+id+'E">—</span></div>';
-  $('cloCtlRows').innerHTML=(T.tpe.length?T.tpe:[{tpe:tpeCourant(),cb:0,nb:0}]).map((t,i)=>ligne('cloTpe'+i,'💳 '+esc(tpeLib(t.tpe))+' · '+t.nb+' ticket'+(t.nb>1?'s':''),t.cb,'ticket TPE €')).join('')
-    +ligne('cloEspC','💵 Espèces : tout le tiroir compté, fond de '+FOND_CAISSE+' € compris',T.esp+FOND_CAISSE,'compté €');
-  $('cloNote').value='';rCloCourses();rCloEcarts();$('ov-cloture').classList.add('on');
+  $('cloCtlRows').innerHTML=(T.tpe.length?T.tpe:[{tpe:tpeCourant(),cb:0,nb:0}]).map((t,i)=>ligne('cloTpe'+i,'💳 Total du ticket CB<br><span class="c-mut" style="font-size:14px">'+esc(tpeLib(t.tpe))+'</span>',t.cb,'€')).join('')
+    +ligne('cloEspC','💵 Tout l\'argent du tiroir',T.esp+FOND_CAISSE,'€');
+  $('cloNote').value=v.filter(x=>x.signalee).map(x=>'Erreur signalée : '+new Date(x.timestamp).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' '+x.produit_nom+' '+fmt(x.ca_ligne)+' '+x.mode_paiement).join('\n');rCloCourses();rCloEcarts();$('ov-cloture').classList.add('on');
 }
 const lireMontant=id=>{const el=$(id);if(!el)return '';const t=String(el.value||'').trim().replace(',','.').replace(/[^0-9.\-]/g,'');return t===''?'':Number(t);};
 function rCloEcarts(){
@@ -1905,6 +1985,18 @@ function controleCloture(T,saisi_par){
   return {ts:new Date().toISOString(),saisi_par:saisi_par||'',fond:FOND_CAISSE,nb_tickets:T.nb,cb_tablette:T.cb,esp_tablette:T.esp,offerts_articles:T.offerts,
     tpe:lt.map((t,i)=>{const m=lireMontant('cloTpe'+i);return {tpe:t.tpe,lib:tpeLib(t.tpe),cb_tablette:t.cb,tickets:t.nb,tpe_saisi:m,ecart:ecartSigne(m,t.cb)};}),
     esp_comptees_tiroir:esp,ecart_esp:ecartSigne(esp,T.esp+FOND_CAISSE)};
+}
+// Rien n'est bloqué (le responsable peut compléter), mais un oubli ou un écart se voit avant de fermer
+async function verifierCloture(){
+  const T=_cloT,pb=[];
+  if(T){
+    const e=ecartSigne(lireMontant('cloEspC'),T.esp+FOND_CAISSE);
+    if(e===null)pb.push('💵 Le tiroir n\'est pas compté.');else if(Math.abs(e)>=0.005)pb.push('💵 Tiroir : écart de <b>'+(e>0?'+':'')+fmt(e)+'</b>.');
+    (T.tpe.length?T.tpe:[]).forEach((t,i)=>{const c=ecartSigne(lireMontant('cloTpe'+i),t.cb);if(c===null)pb.push('💳 Total du ticket CB pas saisi.');else if(Math.abs(c)>=0.005)pb.push('💳 CB : écart de <b>'+(c>0?'+':'')+fmt(c)+'</b>.');});
+  }
+  if([...document.querySelectorAll('.cloCk')].some(x=>!x.checked))pb.push('☐ Étape 3 : une case n\'est pas cochée.');
+  if(pb.length&&!await demander('Vérifie avant de clôturer',pb.join('<br>'),'Clôturer quand même','Revenir et corriger'))return;
+  cloSess();
 }
 async function cloSess(){
   $('ov-cloture').classList.remove('on');
@@ -1922,14 +2014,13 @@ async function cloSess(){
   pilEnvoyer(true);
   goHome();
 }
-async function goHome(){sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
+async function goHome(){const u=$('undo');clearInterval(undoIv);u._t=0;sess=null;pan={};billet=null;sCA=0;sTx=0;await rHome();ss('s-home');}
 
 // ── AIDE & STOCK ──────────────────────────────
 async function rPilotage(){
-  $('pilBdg').textContent=CFG.boutique_id||'B?';
+  $('pilBdg').textContent=nomPt(CFG.boutique_id)||'?';
   const contact=CFG.contact_urgence||'Non configuré';
   $('pilContact').textContent=contact;
-  $('pilContactInput').value=contact==='Non configuré'?'':contact;
   $('pilCallBtn').style.display=/\d{10}|\d{2}[\s.]\d{2}/.test(contact)?'block':'none';
   const sessions=await dAll('sessions');
   const lastNote=sessions.filter(s=>s.note_transmission&&s.statut==='clos').sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -1952,7 +2043,7 @@ async function goSync(){await rSync();ss('s-syn');}
 function synBack(){if(sess)ss('s-cai');else{rHome();ss('s-home');}}
 async function rSync(){
   const cfg=await dGet('config','main')||CFG;
-  $('synBdg').textContent=cfg.boutique_id||'B?';
+  $('synBdg').textContent=nomPt(cfg.boutique_id)||'?';
   $('synBN').textContent=(cfg.boutique_nom||'—')+' ('+cfg.boutique_id+')';
   $('synSai').textContent=cfg.saison||'—';
   $('synNP').textContent=prods.length;
@@ -2146,7 +2237,7 @@ async function chercherBillet(barcode){
     afficherBillet(t,barcode);
   }catch(e){
     if(e.definitif)afficherBillet({valide:false,tarif:e.message},barcode);
-    else afficherNonVerifie(barcode,'Vérification impossible ('+e.message+').');
+    else afficherNonVerifie(barcode,'Pas de réseau : vends sans remise.');
   }
 }
 function montrerResultat(cls,html,ok){
@@ -2471,8 +2562,20 @@ async function envoyerTransferts(force){
 function rCourses(){
   const b=$('btnCourses');if(!b)return;
   const n=TRF.liste.filter(t=>t.statut==='a_livrer').reduce((s,t)=>s+t.qte,0);
-  b.className='crs'+(n?' on':'');
-  b.textContent=n?'🏃 '+n+' à rapporter de '+nomPt(autreB()):'🏃 Courses '+nomPt(autreB());
+  b.className='crs crs-band'+(n?' on':'');
+  b.textContent='🏃 '+n+' à rapporter de '+nomPt(autreB());
+  $('btnCourses2').textContent='🏃 À chercher en '+nomPt(autreB())+(n?' ('+n+')':'');
+}
+function ouvrirPlus(){$('ov-plus').classList.add('on');}
+function fermerPlus(){$('ov-plus').classList.remove('on');}
+// Passage de caisse en cours de match : les ventes suivantes portent le nouveau prénom
+function ouvrirRelais(){$('relNom').value='';$('relNote').value='';$('ov-relais').classList.add('on');}
+async function validerRelais(){
+  const n=$('relNom').value.trim(),t=$('relNote').value.trim();if(!n){toast('Écris le prénom');$('relNom').focus();return;}
+  const s=(await dAll('sessions')).find(x=>x.id===sess.id);if(!s)return;
+  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t}]);s.benevole=n;
+  await dPut('sessions',s);sess=s;$('ov-relais').classList.remove('on');rCai();
+  if(t)await demander('Pour '+n,esc(t),'Compris','Fermer');else toast('Caisse passée à '+n);
 }
 function ouvrirCourses(){rListeCourses();$('ov-courses').classList.add('on');}
 function rListeCourses(){
