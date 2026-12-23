@@ -536,7 +536,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
       </div>
     </div>
     <div class="hcol">
-      <div id="errResp" class="alerte" style="display:none;font-size:15px">À voir par le responsable<div id="errRespTxt" style="font-weight:600;color:var(--text)"></div></div>
+      <div id="errResp" class="alerte" style="display:none;font-size:15px">À voir par le responsable<div id="errRespTxt" style="font-weight:600;color:var(--text)"></div><button class="btn btn-s w100" style="margin-top:8px" onclick="erreursVues()">Responsable : vu et corrigé</button></div>
       <div id="noteTransBox" class="note-box" style="display:none">
         <div class="nb-t">📋 Note du bénévole précédent</div>
         <div class="nb-x" id="noteTransTxt"></div>
@@ -854,13 +854,13 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
     <div class="sheet-cols">
       <div style="display:flex;flex-direction:column;gap:12px">
         <div id="cloCourses" style="display:none"></div>
-        <div id="cloErr" class="state-line" style="display:none"></div>
         <div class="card" style="box-shadow:none;background:var(--surface-2)" id="cloCtl">
           <div class="card-t"><span class="stepn">1</span> Compte la caisse</div>
           <div class="esphigh" style="margin:0 0 6px"><div class="esphl">Le tiroir doit contenir<br><span style="font-size:14px;font-weight:700" id="cloEspSub"></span></div><div class="esphv" id="cloEsp">0 €</div></div>
           <div id="cloCtlRows"></div>
           <div class="hint">Pas de ticket CB ? Laisse la case CB vide, le responsable la remplira.</div>
         </div>
+        <div id="cloErr" class="state-line" style="display:none"></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div class="card-t" style="margin:0"><span class="stepn">2</span> Un mot pour le prochain bénévole (facultatif)</div>
@@ -990,6 +990,8 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="list-row"><span><b>CB</b><br><span class="c-mut">Tape le montant affiché sur le terminal. « ACCEPTÉ » uniquement si le terminal l'affiche, sinon « Refusé ».</span></span></div>
         <div class="list-row"><span><b>Espèces</b><br><span class="c-mut">Toucher chaque billet et chaque pièce : ils s'additionnent, puis la monnaie s'affiche.</span></span></div>
         <div class="list-row"><span><b>Annuler une vente</b><br><span class="c-mut">Bouton rouge pendant 30 secondes, tant que le panier est vide. Payée par CB : annuler aussi sur le terminal. Après : ⋯ Plus → Dernières ventes → Signaler.</span></span></div>
+        <div class="list-row"><span><b>🎁 Offert</b><br><span class="c-mut">Seulement si le responsable l'a prévu : choisir le motif.</span></span></div>
+        <div class="list-row"><span><b>Tu pars ?</b><br><span class="c-mut">⋯ Plus → Changer de bénévole : prénom et petit mot.</span></span></div>
         <div class="list-row"><span><b>Fin de match</b><br><span class="c-mut">🏁 FIN → Récap → « Clôturer ce match ».</span></span></div>
       </div>
     </div>
@@ -1403,8 +1405,8 @@ async function rHome(){
   }
   const lastClos=[...sessions].filter(s=>s.statut!=='ouvert'&&s.note_transmission).sort((a,b)=>b.date.localeCompare(a.date))[0];
   const nb=$('noteTransBox');
-  const le=[...sessions].filter(s=>s.statut==='clos'&&(s.erreurs||[]).length).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  $('errResp').style.display=le?'block':'none';if(le)$('errRespTxt').innerHTML=esc(le.match_label)+'<br>'+le.erreurs.map(esc).join('<br>');
+  const le=[...sessions].filter(s=>s.statut!=='ouvert'&&(s.erreurs||[]).length&&!s.erreurs_vues).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  $('errResp').style.display=le?'block':'none';if(le)$('errResp').dataset.s=le.id;if(le)$('errRespTxt').innerHTML=esc(le.match_label)+'<br>'+le.erreurs.map(esc).join('<br>');
   if(lastClos){$('noteTransTxt').textContent=lastClos.note_transmission;$('noteTransMeta').textContent='Laissé par '+(lastClos.benevole||'bénévole précédent')+' · '+lastClos.date;nb.style.display='block';}
   else nb.style.display='none';
 }
@@ -1794,7 +1796,7 @@ function rPan(){
   if(!items.length){
     const d=derniere;
     el.innerHTML=d?'<div class="done"><div class="d-ico">✓</div><div class="d-amt">'+fmt(d.tot)+'</div><div class="d-mod">'+d.lib+'</div>'+(d.mon>0?'<div class="d-chg"><span>Monnaie à rendre</span><b>'+fmt(d.mon)+'</b></div>':'')+(d.course?'<div class="d-course">🏃 '+d.course+' article'+(d.course>1?'s':'')+' à chercher en '+nomPt(autreB())+' : préviens le volant</div>':'')+'<div class="d-next">Client suivant : touche un article</div></div>'
-      :(_repr&&_repr.length)?'<div class="done"><div class="d-amt">Vente annulée</div><div class="d-next">Le client prend autre chose, ou paie autrement ?</div><button class="btn btn-p btn-big w100" onclick="reprendreArticles()">Reprendre '+(_repr.reduce((s,x)=>s+x.q,0)>1?'ces '+_repr.reduce((s,x)=>s+x.q,0)+' articles':'cet article')+'</button></div>'
+      :_repr?'<div class="done"><div class="d-amt">Vente annulée</div><div class="d-next">Le client prend autre chose, ou paie autrement ?</div><button class="btn btn-p btn-big w100" onclick="reprendreArticles()">Reprendre '+(_repr.items.reduce((s,x)=>s+x.qty,0)>1?'ces '+_repr.items.reduce((s,x)=>s+x.qty,0)+' articles':'cet article')+'</button></div>'
       :'<div class="empty"><span class="stepn">2</span><br>Touche un article<br>pour l\'ajouter</div>';
     return;}
   el.innerHTML=items.map(i=>{const t=tailleOf(i);
@@ -1819,6 +1821,7 @@ function viderConfirme(){$('ov-vider').classList.remove('on');viderPan();}
 function demanderQuitter(){const n=Object.values(pan).reduce((s,i)=>s+i.qty,0);$('quitPan').style.display=n?'block':'none';$('quitPan').textContent='Attention : le panier en cours ('+n+' article'+(n>1?'s':'')+') sera vidé.';$('ov-quitter').classList.add('on');}
 function viderPan(){Object.values(pan).forEach(i=>{if(i.src)return;const p=prods.find(x=>x.id===i.id);if(p)p.ss=(stockOf(p)||0)+i.qty;});pan={};billet=null;rPan();rGrid();}
 
+async function erreursVues(){const s=(await dAll('sessions')).find(x=>x.id===$('errResp').dataset.s);if(!s||!confirm('Responsable : ces erreurs sont corrigées ?'))return;s.erreurs_vues=new Date().toISOString();await dPut('sessions',s);rHome();}
 let _sigG='';
 function signalerVente(g){_sigG=g;$('ov-sig').classList.add('on');}
 async function motifErreur(m){   // m vide = signalement retiré
@@ -1832,7 +1835,7 @@ const libErreurs=l=>parVente(l.filter(v=>v.signalee)).map(([g,a])=>hVente(a[0])+
 async function showHistorique(){
   const all=(await dAll('ventes')).filter(v=>v.session_id===sess.id).sort((a,b)=>b.timestamp.localeCompare(a.timestamp));
   const rec=parVente(all).slice(0,8),ct=CFG.contact_urgence;
-  $('histoAide').innerHTML='Trop tard pour annuler ? Touche « Signaler » : le responsable corrigera.'+(ct?' Urgent : '+esc(ct)+'.':'');
+  $('histoAide').innerHTML='Trop tard pour annuler ? Touche « Signaler » : le responsable le verra sur cette tablette.'+(ct?' Urgent : '+esc(ct)+'.':'');
   $('histoList').innerHTML=rec.length?rec.map(([g,a])=>{
     const v=a[0],ico=v.mode_paiement==='CB'?'💳':v.mode_paiement==='Espèces'?'💵':'🎁';
     return '<div class="list-row"><span><b>'+a.map(x=>(x.quantite>1?x.quantite+' × ':'')+esc(x.produit_nom)).join(', ')+'</b><br><span class="c-mut">'+hVente(v)+' · '+ico+' '+esc(v.mode_paiement)+(v.barcode||v.ticket_id?' · 🎫':'')+'</span>'+(v.signalee?'<br><b class="c-warn">Signalé : '+esc(v.signalee)+'</b>':'')+'</span><span style="display:flex;align-items:center;gap:12px;flex-shrink:0"><b>'+fmt(a.reduce((s,x)=>s+x.ca_ligne,0))+'</b><button class="btn btn-s" style="height:48px" onclick="signalerVente(\''+esc(g)+'\')">'+(v.signalee?'Modifier':'Signaler')+'</button></span></div>';
@@ -1880,9 +1883,9 @@ function ouvrirEsp(){
 }
 // espCts = centimes ; saisie en euros entiers
 // Billets : ils s'additionnent (50 puis 20 = 70). Le clavier, lui, repart de zéro après un billet.
-// Le même billet touché deux fois en moins d'une demi-seconde = doigt qui rebondit : compté une fois.
+// Le même billet touché deux fois en moins de 0,2 s = doigt qui rebondit : compté une fois.
 let espBil=[],_bilT=0,_bilV=0;
-function setBillet(eur){const t=Date.now();if(eur===_bilV&&t-_bilT<450){_bilT=t;return;}_bilT=t;_bilV=eur;if(!espBil.length)espCts=0;espBil.push(eur);espCts+=Math.round(eur*100);mEsp();}
+function setBillet(eur){const t=Date.now();if(eur===_bilV&&t-_bilT<220)return;_bilT=t;_bilV=eur;if(!espBil.length&&espCts)espBil.push(espCts/100);espBil.push(eur);espCts+=Math.round(eur*100);mEsp();}
 function espEffacer(){espBil=[];espCts=0;mEsp();}
 function setExact(){if(!pendV)return;espBil=[];espCts=Math.round(pendV.tot*100);mEsp();}
 function nk(v){if(espBil.length){espBil=[];espCts=0;}const s=Math.round(espCts/100).toString();if(s.length>=4)return;espCts=(parseInt((espCts?s:'')+v,10)||0)*100;mEsp();}
@@ -1935,7 +1938,7 @@ async function enregistrerVente(){
   if(b&&b.ben&&b.ben_h&&T.remTaux>0){BEN.attente=(BEN.attente||[]).concat([{id:grp,h:b.ben_h,pct:Math.round(b.taux*100),brut:T.brut,remise:T.remTaux,ts:now,boutique:CFG.boutique_id}]);await dPut('config',BEN);}
   billet=null;
   if(mode!=='Offert'){sCA+=tot;sTx++;if(b&&!b.ben)sScan++;}
-  derniere={tot,nb:items.reduce((s,i)=>s+i.qty,0),mon:mode==='Espèces'?(monnaie||0):0,course:courses.reduce((s,i)=>s+i.qty,0),
+  _snap={g:grp,items:items.map(i=>({...i})),billet:b};derniere={tot,nb:items.reduce((s,i)=>s+i.qty,0),mon:mode==='Espèces'?(monnaie||0):0,course:courses.reduce((s,i)=>s+i.qty,0),
     lib:(mode==='CB'?'💳 CB enregistrée':mode==='Espèces'?'💵 Espèces enregistrées':'🎁 Offert · '+esc(motif||''))+(T.remise>0?' · remise −'+fmt(T.remise)+(T.nbPacks?' (pack)':''):(b&&!b.ben)?' · 🎫 billet relié':'')};
   if(navigator.vibrate)navigator.vibrate([60,30,60]);
   pan={};rPan();rGrid();rBand();rCourses();_gel=Date.now()+800;showUndo(grp);ss('s-cai');
@@ -1953,12 +1956,13 @@ function showUndo(grp){
 }
 // Question claire avant un geste sur l'argent ; renvoie true si on confirme
 let _dem=null,_demA=false;
-function demander(titre,txt,oui,non){
+function demander(titre,txt,oui,non,doux){
+  $('demO').className='btn btn-big w100 '+(doux?'btn-p':'btn-err');$('demN').className='btn btn-big w100 '+(doux?'btn-s':'btn-p');
   if(_dem)demRep(false);
   $('demT').textContent=titre;$('demX').innerHTML=txt;$('demO').textContent=oui;$('demN').textContent=non;$('demO').style.display=oui?'':'none';$('ov-dem').classList.add('on');
   return new Promise(ok=>{_dem=ok;});
 }
-function demRep(v){$('ov-dem').classList.remove('on');const f=_dem;_dem=null;_demA=false;if(f)f(v);}
+function demRep(v){_gel=Date.now()+800;$('ov-dem').classList.remove('on');const f=_dem;_dem=null;_demA=false;if(f)f(v);}
 async function demanderAnnulation(){
   const b=$('undo');if(!b._g||b._t<=0)return;
   const art=b._n>1?'les '+b._n+' articles':'l\'article';
@@ -1968,8 +1972,14 @@ async function demanderAnnulation(){
   if(await q&&b._g===g)annuler();
 }
 // Après une annulation : remettre les mêmes articles d'un toucher (mauvais paiement, article en trop…)
-let _repr=null;
-function reprendreArticles(){const l=_repr||[];_repr=null;l.forEach(x=>{const p=prods.find(y=>y.id===x.id);if(p)for(let i=0;i<x.q;i++)ajoutPan(p,x.src);});}
+// Tout revient à l'identique : quantités, article hors catalogue, course, billet scanné (donc la remise).
+let _repr=null,_snap=null;
+function reprendreArticles(){
+  const x=_repr;_repr=null;if(!x)return;derniere=null;
+  x.items.forEach(i=>{pan[i.k]={...i};if(!i.src){const p=prods.find(y=>y.id===i.id);if(p)p.ss=(stockOf(p)||0)-i.qty;}});
+  billet=x.billet||null;rGrid();rPan();
+  if(billet)toast('Articles et remise remis au panier');
+}
 async function annuler(){
   const btn=$('undo'),grp=btn._g;if(!grp)return;
   clearInterval(undoIv);btn._g=null;btn._t=0;majUndo();
@@ -1978,7 +1988,7 @@ async function annuler(){
   if(TRF.liste.some(t=>t.groupe===grp)){TRF.liste=TRF.liste.filter(t=>t.groupe!==grp);await dPut('config',TRF);rCourses();}
   if((BEN.attente||[]).some(x=>x.id===grp)){BEN.attente=BEN.attente.filter(x=>x.id!==grp);await dPut('config',BEN);}
   if(!off){sCA=Math.max(0,sCA-caU);sTx=Math.max(0,sTx-1);if(del.some(v=>v.ticket_id||v.barcode))sScan=Math.max(0,sScan-1);}
-  derniere=null;_repr=del.filter(v=>prods.some(p=>p.id===v.produit_id)).map(v=>({id:v.produit_id,q:v.quantite,src:v.a_chercher?autreB():''}));
+  derniere=null;_repr=_snap&&_snap.g===grp&&_snap.items.length?_snap:null;_snap=null;
   rGrid();rBand();rPan();
   toast('Vente annulée ✓',2500);if(navigator.vibrate)navigator.vibrate([50,30,50,30,50]);
 }
@@ -2011,7 +2021,7 @@ async function ouvrirCloture(){
   const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;   // fermer puis rouvrir garde ce qui était saisi
   const T=_cloT=totauxCloture(v);
   $('cloEsp').textContent=fmt(T.esp+FOND_CAISSE);
-  $('cloEspSub').textContent=fmt(T.esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('cloEnv').textContent=nomPt(CFG.boutique_id);document.querySelectorAll('.cloCk').forEach(x=>{x.checked=false;});
+  $('cloEspSub').textContent=fmt(T.esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('cloEnv').textContent=nomPt(CFG.boutique_id);if(!memeClo)document.querySelectorAll('.cloCk').forEach(x=>{x.checked=false;});
   const ligne=(id,lib,tab,ph)=>'<div class="ctl-row"><span>'+lib+'<br><b>tablette '+fmt(tab)+'</b></span><input id="'+id+'" inputmode="decimal" placeholder="'+ph+'" oninput="rCloEcarts()"><span class="ctl-ec" id="'+id+'E">—</span></div>';
   $('cloCtlRows').innerHTML=(T.tpe.length?T.tpe:[{tpe:tpeCourant(),cb:0,nb:0}]).map((t,i)=>ligne('cloTpe'+i,'💳 Total du ticket CB<br><span class="c-mut" style="font-size:14px">'+esc(tpeLib(t.tpe))+'</span>',t.cb,'€')).join('')
     +ligne('cloEspC','💵 Tout l\'argent du tiroir',T.esp+FOND_CAISSE,'€');
@@ -2624,7 +2634,7 @@ async function validerRelais(){
   s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t}]);s.benevole=n;
   await dPut('sessions',s);sess=s;$('ov-relais').classList.remove('on');rCai();
   if(t)await demander('Pour '+n,esc(t),'','Compris');
-  if(!await demander('Bonjour '+n+' !','Première fois à la caisse ?','Voir les 4 étapes','Non, je connais')){toast('Caisse passée à '+n);return;}
+  if(!await demander('Bonjour '+n+' !','Première fois à la caisse ?','Voir les 4 étapes','Non, je connais',true)){toast('Caisse passée à '+n);return;}
   lancerTuto();
 }
 function ouvrirCourses(){rListeCourses();$('ov-courses').classList.add('on');}
