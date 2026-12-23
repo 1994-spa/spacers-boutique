@@ -199,6 +199,7 @@ input,textarea,select{font-family:inherit;color:var(--text);outline:none}
 .pt-qty{position:absolute;top:14px;right:8px;background:var(--navy);color:#fff;font-weight:900;font-size:16px;min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;padding:0 8px}
 .pt-flag{position:absolute;top:14px;right:8px;font-size:16px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--err);color:#fff}
 
+.ptiles.tl .pt-flag.gp{display:none}
 .ptiles.tl .pt-sub{text-transform:none;letter-spacing:0}
 .ptiles.tl{grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:10px}.ptiles.tl .ptile{min-height:106px}.ptiles.tl .pt-in{padding:7px 9px 8px}.ptiles.tl .pt-foot{padding-top:4px}
 .pgroup-h{margin-bottom:7px}.rupts{margin-top:9px}
@@ -827,6 +828,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
     <div><label class="lbl" for="relNote">Un mot à lui laisser (facultatif)</label><input class="inp" id="relNote" placeholder="ex : plus de maillot M au stand" autocomplete="off"></div>
     <div><label class="lbl" for="relEsp">💵 Comptez le tiroir à deux, fond de caisse compris</label><input class="inp" id="relEsp" inputmode="decimal" placeholder="Total en €" autocomplete="off"></div>
     <button class="btn btn-p btn-big w100" onclick="validerRelais()">Passer la caisse</button>
+    <div class="hint" style="text-align:center">Un client arrive ? Touche « Annuler » : prénom et mot sont gardés.</div>
     <button class="btn btn-q w100" onclick="$('ov-relais').classList.remove('on')">Annuler</button>
   </div>
 </div>
@@ -999,7 +1001,7 @@ textarea.inp{height:110px;resize:none;line-height:1.5}
         <div class="list-row"><span><b>Espèces</b><br><span class="c-mut">Toucher chaque billet et chaque pièce : ils s'additionnent, puis la monnaie s'affiche.</span></span></div>
         <div class="list-row"><span><b>Annuler une vente</b><br><span class="c-mut">Bouton rouge pendant 30 secondes, tant que le panier est vide. Payée par CB : annuler aussi sur le terminal. Après : ⋯ Plus → Dernières ventes → Signaler.</span></span></div>
         <div class="list-row"><span><b>🎁 Offert</b><br><span class="c-mut">Seulement si le responsable l'a prévu : choisir le motif.</span></span></div>
-        <div class="list-row"><span><b>Tu pars ?</b><br><span class="c-mut">⋯ Plus → Changer de bénévole : prénom et petit mot.</span></span></div>
+        <div class="list-row"><span><b>Tu pars ?</b><br><span class="c-mut">⋯ Plus → Changer de bénévole, au calme : prénom, petit mot, tiroir compté à deux.</span></span></div>
         <div class="list-row"><span><b>Fin de match</b><br><span class="c-mut">🏁 FIN → Récap → « Clôturer ce match ».</span></span></div>
       </div>
     </div>
@@ -2038,13 +2040,13 @@ async function showRecap(){
 let _cloT=null,_cloS='',_cloP=null;   // _cloP : premier comptage, saisi avant de voir le montant attendu
 function voirEcarts(){
   if(lireMontant('cloEspC')===''){toast('Compte d\'abord l\'argent du tiroir');$('cloEspC').focus();return;}
-  if(!_cloP)_cloP={ts:new Date().toISOString(),esp:lireMontant('cloEspC'),tpe:(_cloT.tpe||[]).map((t,i)=>lireMontant('cloTpe'+i))};
+  if(!_cloP)_cloP={att:_cloT.esp,ts:new Date().toISOString(),esp:lireMontant('cloEspC'),tpe:(_cloT.tpe||[]).map((t,i)=>lireMontant('cloTpe'+i))};
   rCloVu();rCloEcarts();
 }
 function rCloVu(){const v=!!_cloP;$('cloCons').style.display=v?'none':'';$('cloAtt').style.display=v?'':'none';$('cloVoir').style.display=v?'none':'';document.querySelectorAll('#cloCtlRows .c-att,#cloCtlRows .ctl-ec').forEach(e=>{e.style.display=v?'':'none';});}
 async function ouvrirCloture(){
   const v=(await dAll('ventes')).filter(x=>x.session_id===sess.id);
-  const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;if(!memeClo)_cloP=null;   // fermer puis rouvrir garde ce qui était saisi
+  const memeClo=_cloS===sess.id,garde=memeClo?[...document.querySelectorAll('#cloCtlRows input')].map(x=>[x.id,x.value]):[];_cloS=sess.id;if(!memeClo||(_cloP&&_cloP.att!==totauxCloture(v).esp)){_cloP=null;const i=garde.findIndex(g=>g[0]==='cloEspC');if(i>=0)garde.splice(i,1);}   // fermer puis rouvrir garde ce qui était saisi
   const T=_cloT=totauxCloture(v);
   $('cloEsp').textContent=fmt(T.esp+FOND_CAISSE);
   $('cloEspSub').textContent=fmt(T.esp)+' encaissés + fond de '+FOND_CAISSE+' €';$('cloEnv').textContent=nomPt(CFG.boutique_id);if(!memeClo)document.querySelectorAll('.cloCk').forEach(x=>{x.checked=false;});
@@ -2655,15 +2657,18 @@ function rCourses(){
 function ouvrirPlus(){$('ov-plus').classList.add('on');}
 function fermerPlus(){$('ov-plus').classList.remove('on');}
 // Passage de caisse en cours de match : les ventes suivantes portent le nouveau prénom
-function ouvrirRelais(){$('relNom').value='';$('relNote').value='';$('relEsp').value='';$('ov-relais').classList.add('on');}
-const errRelais=s=>((s&&s.releves)||[]).filter(r=>r.ecart_esp).map(r=>'Relais '+(r.de||'?')+' → '+r.vers+' : tiroir '+(r.ecart_esp>0?'+':'')+fmt(r.ecart_esp));
+function ouvrirRelais(){if(_relS!==sess.id){_relS=sess.id;_relP=null;$('relNom').value='';$('relNote').value='';}$('relEsp').value='';$('ov-relais').classList.add('on');}
+const errRelais=s=>((s&&s.releves)||[]).filter(r=>r.ecart_esp||r.ecart_esp===null||(r.premier_comptage!=null&&r.premier_comptage!==r.esp_comptees)).map(r=>'Relais '+(r.de||'?')+' → '+r.vers+' : tiroir '+(r.ecart_esp===null?'non compté':r.ecart_esp?(r.ecart_esp>0?'+':'')+fmt(r.ecart_esp):'juste')+(r.premier_comptage!=null&&r.premier_comptage!==r.esp_comptees?' (1er comptage '+fmt(r.premier_comptage)+')':''));
+let _relS='',_relP=null;   // saisie du relais gardée si un client arrive ; _relP : premier comptage
 async function validerRelais(){
   const n=$('relNom').value.trim(),t=$('relNote').value.trim();if(!n){toast('Écris le prénom');$('relNom').focus();return;}
   const s=(await dAll('sessions')).find(x=>x.id===sess.id);if(!s)return;
   const att=Math.round((totauxCloture((await dAll('ventes')).filter(x=>x.session_id===s.id)).esp+FOND_CAISSE)*100)/100,cpt=lireMontant('relEsp'),ec=ecartSigne(cpt,att);
+  if(ec!==null&&(cpt<0||cpt>5000)){toast('Montant du tiroir à vérifier');return;}
+  if(ec!==null&&(!_relP||_relP.att!==att))_relP={v:cpt,att};
   if(ec===null){if(!await demander('Tiroir pas compté','S\'il manque de l\'argent ce soir, on ne saura pas quand.','Passer sans compter','Revenir et compter'))return;}
   else if(Math.abs(ec)>=0.005&&!await demander(ec<0?'Il manque '+fmt(-ec):'Il y a '+fmt(ec)+' en trop','Compté : '+fmt(cpt)+'<br>Attendu : '+fmt(att),'Continuer avec cet écart','Recompter'))return;
-  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;
+  s.releves=(s.releves||[]).concat([{ts:new Date().toISOString(),de:s.benevole||'',vers:n,note:t,premier_comptage:ec===null||!_relP?null:_relP.v,esp_comptees:ec===null?null:cpt,esp_attendues:att,ecart_esp:ec}]);s.benevole=n;_relS='';_relP=null;
   await dPut('sessions',s);sess=s;$('ov-relais').classList.remove('on');rCai();
   if(t)await demander('Pour '+n,esc(t),'','Compris');
   if(!await demander('Bonjour '+n+' !','Première fois à la caisse ?','Voir les 4 étapes','Non, je connais',true)){toast('Caisse passée à '+n);return;}
